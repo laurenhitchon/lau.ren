@@ -30,7 +30,7 @@ export const projects: readonly Project[] = [
     summary:
       'A component framework, documentation site, email builder and signature generator for accessible NSW Government email.',
     role: 'Lead developer at Digital NSW. Built the original templates, then rebuilt the framework as a new major version.',
-    live: { href: 'https://email.digital.nsw.gov.au', label: 'Live site' },
+    live: { href: 'https://email.digital.nsw.gov.au', label: 'Current public site' },
     source: { href: 'https://www.npmjs.com/package/@nswds/email', label: 'npm package' },
     stack: ['React', 'TypeScript', 'react-email', 'Next.js', 'Playwright', 'GitHub Actions'],
     sections: [
@@ -39,6 +39,7 @@ export const projects: readonly Project[] = [
         paragraphs: [
           'Government teams send a lot of email, and every team was solving the same rendering problems alone. Outlook for Windows, new Outlook, Gmail on Android and Samsung Email each break layouts in their own way, so a template that looks right in one client is no proof it works in the next.',
           'The toolkit gives those teams one tested foundation: brand-correct components, documented patterns, and tools for people who do not write code.',
+          'The rebuild is published on npm. Its documentation site, email builder and signature generator sit behind sign-in, so the public link above goes to the earlier toolkit site.',
         ],
       },
       {

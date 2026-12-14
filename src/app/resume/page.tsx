@@ -8,7 +8,7 @@ export const metadata: Metadata = createPageMetadata(pages.resume)
 
 const selectedWork = [
   {
-    title: 'Digital NSW HTML email system',
+    title: 'NSW Email Toolkit',
     href: 'https://email.digital.nsw.gov.au',
     description:
       'An accessible, reusable email framework for NSW Government, built end-to-end across templates, components, documentation and the supporting site.',

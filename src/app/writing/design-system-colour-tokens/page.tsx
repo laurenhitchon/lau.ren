@@ -1,16 +1,20 @@
-import type { Metadata } from 'next'
+import type { ResolvingMetadata } from 'next'
 import Link from 'next/link'
 
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
+import { createPostMetadata } from '../../seo'
 
-export const metadata: Metadata = {
-  title: 'Making colour tokens do the boring work',
-  description:
-    'How the NSWDS colour utilities keep palette data, generated scales, theme slices and exports from bleeding into component code.',
-  alternates: {
-    canonical: '/writing/design-system-colour-tokens',
-  },
+export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
+  return createPostMetadata(
+    {
+      slug: 'design-system-colour-tokens',
+      title: 'Making colour tokens do the boring work',
+      description:
+        'How the NSWDS colour utilities keep palette data, generated scales, theme slices and exports from bleeding into component code.',
+    },
+    parent,
+  )
 }
 
 export default function DesignSystemColourTokensPost() {

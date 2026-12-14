@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, ResolvingMetadata } from 'next'
 
 export const siteName = 'Lauren Hitchon'
 export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lau.ren'
@@ -101,6 +101,49 @@ export function createPageMetadata(page: PageSeo): Metadata {
       card: 'summary_large_image',
       title: page.socialTitle,
       description: page.description,
+    },
+  }
+}
+
+export type PostSeo = {
+  slug: string
+  title: string
+  description: string
+}
+
+/**
+ * Metadata for one writing post. A post that sets only its title keeps the
+ * home page's social title and URL from the root layout, so each post states
+ * its own. Setting openGraph or twitter replaces the parent's, including the
+ * Writing section's generated image, so the images are carried over.
+ */
+export async function createPostMetadata(
+  post: PostSeo,
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  const resolvedParent = await parent
+  const path = `/writing/${post.slug}`
+
+  return {
+    title: post.title,
+    description: post.description,
+    alternates: {
+      canonical: path,
+    },
+    openGraph: {
+      title: post.title,
+      description: post.description,
+      url: path,
+      siteName,
+      locale: 'en_AU',
+      type: 'article',
+      images: resolvedParent.openGraph?.images,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: post.title,
+      description: post.description,
+      images: resolvedParent.twitter?.images,
     },
   }
 }

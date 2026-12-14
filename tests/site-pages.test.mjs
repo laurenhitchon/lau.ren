@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
+import { createPostMetadata } from '../src/app/seo.ts'
 import { projects } from '../src/app/work/projects.ts'
 import { postSlugs } from '../src/app/writing/posts.ts'
 
@@ -24,12 +25,38 @@ describe('writing posts', () => {
     assert.deepEqual([...postSlugs].sort(), folders)
   })
 
-  it('gives every post its own canonical URL', () => {
-    // A post without one inherits the home page's canonical from the layout.
+  it('builds each post its own canonical and social URL, keeping the section image', async () => {
+    const images = [{ url: 'https://lau.ren/writing/opengraph-image' }]
+    const parent = Promise.resolve({ openGraph: { images }, twitter: { images } })
+
+    for (const slug of postSlugs) {
+      const metadata = await createPostMetadata({ slug, title: 'T', description: 'D' }, parent)
+
+      assert.equal(metadata.alternates.canonical, `/writing/${slug}`)
+      assert.equal(metadata.openGraph.url, `/writing/${slug}`)
+      assert.equal(metadata.openGraph.title, 'T')
+      assert.equal(metadata.twitter.title, 'T')
+      assert.deepEqual(metadata.openGraph.images, images)
+      assert.deepEqual(metadata.twitter.images, images)
+    }
+  })
+
+  it('has every post export metadata built for its own slug', () => {
+    // A post without it inherits the home page's canonical and social card
+    // from the layout. Comments are stripped so a disabled block cannot pass.
     for (const slug of postSlugs) {
       const source = readFileSync(new URL(`${slug}/page.tsx`, writingDir), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '')
 
-      assert.ok(source.includes(`canonical: '/writing/${slug}'`), slug)
+      assert.match(
+        source,
+        new RegExp(
+          `^export function generateMetadata\\([^)]*\\) \\{\\s+return createPostMetadata\\(\\s+\\{\\s+slug: '${slug}',`,
+          'm',
+        ),
+        slug,
+      )
     }
   })
 })

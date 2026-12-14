@@ -1,16 +1,20 @@
-import type { Metadata } from 'next'
+import type { ResolvingMetadata } from 'next'
 import Link from 'next/link'
 
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
+import { createPostMetadata } from '../../seo'
 
-export const metadata: Metadata = {
-  title: 'Say the nice thing',
-  description:
-    'Software development has plenty of feedback and surprisingly little praise. On noticing good work and actually telling the person who did it.',
-  alternates: {
-    canonical: '/writing/say-the-nice-thing',
-  },
+export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
+  return createPostMetadata(
+    {
+      slug: 'say-the-nice-thing',
+      title: 'Say the nice thing',
+      description:
+        'Software development has plenty of feedback and surprisingly little praise. On noticing good work and actually telling the person who did it.',
+    },
+    parent,
+  )
 }
 
 export default function SayTheNiceThingPost() {

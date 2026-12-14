@@ -1,16 +1,20 @@
-import type { Metadata } from 'next'
+import type { ResolvingMetadata } from 'next'
 import Link from 'next/link'
 
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
+import { createPostMetadata } from '../../seo'
 
-export const metadata: Metadata = {
-  title: 'A colour pairing tool that does the hard part first',
-  description:
-    'The NSWDS tool does more than calculate contrast. It ranks usable foregrounds, guards the preview and keeps the selected state shareable.',
-  alternates: {
-    canonical: '/writing/colour-pairing-tool',
-  },
+export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
+  return createPostMetadata(
+    {
+      slug: 'colour-pairing-tool',
+      title: 'A colour pairing tool that does the hard part first',
+      description:
+        'The NSWDS tool does more than calculate contrast. It ranks usable foregrounds, guards the preview and keeps the selected state shareable.',
+    },
+    parent,
+  )
 }
 
 export default function ColourPairingToolPost() {

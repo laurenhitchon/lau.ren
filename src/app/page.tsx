@@ -12,7 +12,8 @@ const personJsonLd = {
   '@type': 'Person',
   name: siteName,
   url: siteUrl,
-  description: pages.home.description,
+  description:
+    'Senior frontend developer building accessible design systems and React applications for government.',
   sameAs: [githubUrl, linkedinUrl],
 }
 
