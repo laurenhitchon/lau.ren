@@ -72,7 +72,7 @@ const experience = [
     role: 'Developer',
     organisation: 'Department of Customer Service, Digital NSW',
     summary:
-      'Maintained government websites and digital channels, shipped email templates and contributed the foundations of the Digital NSW email system.',
+      'Maintained government websites and digital channels, shipped email templates and contributed the foundations of the NSW Email Toolkit.',
   },
   {
     period: '2016 - 2022',

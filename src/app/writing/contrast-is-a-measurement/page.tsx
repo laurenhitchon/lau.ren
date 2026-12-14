@@ -4,17 +4,10 @@ import Link from 'next/link'
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
 import { createPostMetadata } from '../../seo'
+import { requirePost } from '../posts'
 
 export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
-  return createPostMetadata(
-    {
-      slug: 'contrast-is-a-measurement',
-      title: 'Contrast is a measurement',
-      description:
-        'Building the NSW Colour Contrast Checker: making WCAG numbers true, showing APCA beside them, and where the two models disagree across the NSW palette.',
-    },
-    parent,
-  )
+  return createPostMetadata(requirePost('contrast-is-a-measurement'), parent)
 }
 
 export default function ContrastIsAMeasurementPost() {

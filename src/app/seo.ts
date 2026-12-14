@@ -1,9 +1,17 @@
 import type { Metadata, ResolvingMetadata } from 'next'
 
+import type { Post } from './writing/posts'
+
 export const siteName = 'Lauren Hitchon'
 export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lau.ren'
 export const githubUrl = 'https://github.com/laurenhitchon'
 export const linkedinUrl = 'https://www.linkedin.com/in/laurenhitchon'
+
+const positioning =
+  'senior frontend developer building accessible design systems and React applications for government'
+
+/** The same positioning as the home page description, as a sentence about the person. */
+export const personDescription = `S${positioning.slice(1)}.`
 
 export type PageSeo = {
   path: string
@@ -23,8 +31,7 @@ export const pages = {
       absolute: 'Lauren Hitchon - Senior Frontend Developer',
     },
     socialTitle: 'Lauren Hitchon - Senior Frontend Developer',
-    description:
-      'Portfolio of Lauren Hitchon, a senior frontend developer building accessible design systems and React applications for government.',
+    description: `Portfolio of Lauren Hitchon, a ${positioning}.`,
     eyebrow: 'Portfolio',
     imageTitle: 'Lauren Hitchon',
     imageSubtitle: 'Senior frontend developer. Accessible design systems and React applications.',
@@ -105,22 +112,13 @@ export function createPageMetadata(page: PageSeo): Metadata {
   }
 }
 
-export type PostSeo = {
-  slug: string
-  title: string
-  description: string
-}
-
 /**
  * Metadata for one writing post. A post that sets only its title keeps the
  * home page's social title and URL from the root layout, so each post states
  * its own. Setting openGraph or twitter replaces the parent's, including the
  * Writing section's generated image, so the images are carried over.
  */
-export async function createPostMetadata(
-  post: PostSeo,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
+export async function createPostMetadata(post: Post, parent: ResolvingMetadata): Promise<Metadata> {
   const resolvedParent = await parent
   const path = `/writing/${post.slug}`
 
@@ -137,6 +135,7 @@ export async function createPostMetadata(
       siteName,
       locale: 'en_AU',
       type: 'article',
+      publishedTime: post.published,
       images: resolvedParent.openGraph?.images,
     },
     twitter: {

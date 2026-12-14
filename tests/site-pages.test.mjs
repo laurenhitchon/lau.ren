@@ -11,7 +11,7 @@ import { describe, it } from 'node:test'
 
 import { createPostMetadata } from '../src/app/seo.ts'
 import { projects } from '../src/app/work/projects.ts'
-import { postSlugs } from '../src/app/writing/posts.ts'
+import { formatPublished, posts, postSlugs, requirePost } from '../src/app/writing/posts.ts'
 
 const writingDir = new URL('../src/app/writing/', import.meta.url)
 
@@ -25,23 +25,30 @@ describe('writing posts', () => {
     assert.deepEqual([...postSlugs].sort(), folders)
   })
 
-  it('builds each post its own canonical and social URL, keeping the section image', async () => {
+  it('builds each post its own canonical and social card, keeping the section image', async () => {
     const images = [{ url: 'https://lau.ren/writing/opengraph-image' }]
     const parent = Promise.resolve({ openGraph: { images }, twitter: { images } })
 
-    for (const slug of postSlugs) {
-      const metadata = await createPostMetadata({ slug, title: 'T', description: 'D' }, parent)
+    for (const post of posts) {
+      const metadata = await createPostMetadata(post, parent)
 
-      assert.equal(metadata.alternates.canonical, `/writing/${slug}`)
-      assert.equal(metadata.openGraph.url, `/writing/${slug}`)
-      assert.equal(metadata.openGraph.title, 'T')
-      assert.equal(metadata.twitter.title, 'T')
+      assert.equal(metadata.title, post.title)
+      assert.equal(metadata.description, post.description)
+      assert.equal(metadata.alternates.canonical, `/writing/${post.slug}`)
+      assert.equal(metadata.openGraph.url, `/writing/${post.slug}`)
+      assert.equal(metadata.openGraph.title, post.title)
+      assert.equal(metadata.openGraph.publishedTime, post.published)
+      assert.equal(metadata.twitter.title, post.title)
       assert.deepEqual(metadata.openGraph.images, images)
       assert.deepEqual(metadata.twitter.images, images)
     }
   })
 
-  it('has every post export metadata built for its own slug', () => {
+  it('refuses a post that is not listed', () => {
+    assert.throws(() => requirePost('not-a-post'), /not-a-post/)
+  })
+
+  it('has every post page build its metadata for its own slug', () => {
     // A post without it inherits the home page's canonical and social card
     // from the layout. Comments are stripped so a disabled block cannot pass.
     for (const slug of postSlugs) {
@@ -49,15 +56,22 @@ describe('writing posts', () => {
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/^\s*\/\/.*$/gm, '')
 
-      assert.match(
-        source,
-        new RegExp(
-          `^export function generateMetadata\\([^)]*\\) \\{\\s+return createPostMetadata\\(\\s+\\{\\s+slug: '${slug}',`,
-          'm',
-        ),
-        slug,
-      )
+      assert.match(source, /^export (async )?function generateMetadata\b/m, slug)
+      assert.ok(source.includes(`createPostMetadata(requirePost('${slug}'), parent)`), slug)
     }
+  })
+
+  it('gives every post a title, a description and a real month', () => {
+    for (const post of posts) {
+      assert.ok(post.title.length > 0, post.slug)
+      assert.ok(post.description.length > 0, post.slug)
+      assert.match(post.published, /^20\d\d-(0[1-9]|1[0-2])$/, post.slug)
+    }
+  })
+
+  it('formats the published month for the Writing index', () => {
+    assert.equal(formatPublished('2026-10'), 'October 2026')
+    assert.equal(formatPublished('2025-12'), 'December 2025')
   })
 })
 

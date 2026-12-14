@@ -4,17 +4,10 @@ import Link from 'next/link'
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
 import { createPostMetadata } from '../../seo'
+import { requirePost } from '../posts'
 
 export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
-  return createPostMetadata(
-    {
-      slug: 'maintenance-should-be-a-system',
-      title: 'Maintenance should be a system',
-      description:
-        'How shared configuration, reusable CI and Renovate keep a fleet of Next.js applications consistent without hiding risk.',
-    },
-    parent,
-  )
+  return createPostMetadata(requirePost('maintenance-should-be-a-system'), parent)
 }
 
 export default function MaintenanceShouldBeASystemPost() {

@@ -2,7 +2,15 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
-import { createPageMetadata, githubUrl, linkedinUrl, pages, siteName, siteUrl } from './seo'
+import {
+  createPageMetadata,
+  githubUrl,
+  linkedinUrl,
+  pages,
+  personDescription,
+  siteName,
+  siteUrl,
+} from './seo'
 import { projects } from './work/projects'
 
 export const metadata: Metadata = createPageMetadata(pages.home)
@@ -12,8 +20,7 @@ const personJsonLd = {
   '@type': 'Person',
   name: siteName,
   url: siteUrl,
-  description:
-    'Senior frontend developer building accessible design systems and React applications for government.',
+  description: personDescription,
   sameAs: [githubUrl, linkedinUrl],
 }
 

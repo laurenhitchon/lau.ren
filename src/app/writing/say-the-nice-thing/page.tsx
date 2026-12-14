@@ -4,17 +4,10 @@ import Link from 'next/link'
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
 import { createPostMetadata } from '../../seo'
+import { requirePost } from '../posts'
 
 export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
-  return createPostMetadata(
-    {
-      slug: 'say-the-nice-thing',
-      title: 'Say the nice thing',
-      description:
-        'Software development has plenty of feedback and surprisingly little praise. On noticing good work and actually telling the person who did it.',
-    },
-    parent,
-  )
+  return createPostMetadata(requirePost('say-the-nice-thing'), parent)
 }
 
 export default function SayTheNiceThingPost() {

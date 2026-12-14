@@ -4,17 +4,10 @@ import Link from 'next/link'
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
 import { createPostMetadata } from '../../seo'
+import { requirePost } from '../posts'
 
 export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
-  return createPostMetadata(
-    {
-      slug: 'colour-pairing-tool',
-      title: 'A colour pairing tool that does the hard part first',
-      description:
-        'The NSWDS tool does more than calculate contrast. It ranks usable foregrounds, guards the preview and keeps the selected state shareable.',
-    },
-    parent,
-  )
+  return createPostMetadata(requirePost('colour-pairing-tool'), parent)
 }
 
 export default function ColourPairingToolPost() {

@@ -4,17 +4,10 @@ import Link from 'next/link'
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
 import { createPostMetadata } from '../../seo'
+import { requirePost } from '../posts'
 
 export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
-  return createPostMetadata(
-    {
-      slug: 'nsw-email-toolkit',
-      title: 'What the NSW Email Toolkit gets right',
-      description:
-        'A short reflection on making government email more consistent, accessible and maintainable across teams.',
-    },
-    parent,
-  )
+  return createPostMetadata(requirePost('nsw-email-toolkit'), parent)
 }
 
 export default function NswEmailToolkitPost() {
