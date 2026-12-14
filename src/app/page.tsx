@@ -12,7 +12,7 @@ const personJsonLd = {
   '@type': 'Person',
   name: siteName,
   url: siteUrl,
-  jobTitle: 'Senior Frontend Developer',
+  description: pages.home.description,
   sameAs: [githubUrl, linkedinUrl],
 }
 

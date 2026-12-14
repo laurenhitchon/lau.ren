@@ -1,7 +1,17 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
+
+export const metadata: Metadata = {
+  title: 'A colour pairing tool that does the hard part first',
+  description:
+    'The NSWDS tool does more than calculate contrast. It ranks usable foregrounds, guards the preview and keeps the selected state shareable.',
+  alternates: {
+    canonical: '/writing/colour-pairing-tool',
+  },
+}
 
 export default function ColourPairingToolPost() {
   return (

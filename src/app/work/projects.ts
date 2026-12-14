@@ -30,7 +30,7 @@ export const projects: readonly Project[] = [
     summary:
       'A component framework, documentation site, email builder and signature generator for accessible NSW Government email.',
     role: 'Lead developer at Digital NSW. Built the original templates, then rebuilt the framework as a new major version.',
-    live: { href: 'https://email.design.nsw.gov.au', label: 'Live site' },
+    live: { href: 'https://email.digital.nsw.gov.au', label: 'Live site' },
     source: { href: 'https://www.npmjs.com/package/@nswds/email', label: 'npm package' },
     stack: ['React', 'TypeScript', 'react-email', 'Next.js', 'Playwright', 'GitHub Actions'],
     sections: [
@@ -137,7 +137,7 @@ export const projects: readonly Project[] = [
       {
         heading: 'Tests and CI',
         paragraphs: [
-          'The contact endpoint and the retry job are covered by 32 unit tests in Vitest. Tests, linting, type checking and the production build run in GitHub Actions on every pull request, and the site is deployed on Vercel.',
+          'The contact endpoint and the retry job are covered by unit tests in Vitest. Tests, linting, type checking and the production build run in GitHub Actions on every pull request, and the site is deployed on Vercel.',
         ],
       },
     ],
@@ -158,7 +158,7 @@ export const projects: readonly Project[] = [
           'Every page is rendered to HTML on the server, so the content reads without JavaScript.',
           'The contact form is verified with Cloudflare Turnstile on the server before anything is stored or sent.',
           'Each message is saved to PostgreSQL before the email goes out, so a failed send does not lose it.',
-          'Each page generates its own social preview image, so a shared link says what the page is about.',
+          'Each section generates its own social preview image, so a shared link says which part of the site it leads to.',
         ],
       },
       {

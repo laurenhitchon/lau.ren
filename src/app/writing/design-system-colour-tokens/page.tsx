@@ -1,7 +1,17 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
+
+export const metadata: Metadata = {
+  title: 'Making colour tokens do the boring work',
+  description:
+    'How the NSWDS colour utilities keep palette data, generated scales, theme slices and exports from bleeding into component code.',
+  alternates: {
+    canonical: '/writing/design-system-colour-tokens',
+  },
+}
 
 export default function DesignSystemColourTokensPost() {
   return (

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, ResolvingMetadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -17,7 +17,10 @@ export function generateStaticParams() {
   return projects.map((project) => ({ slug: project.slug }))
 }
 
-export async function generateMetadata({ params }: WorkPageProps): Promise<Metadata> {
+export async function generateMetadata(
+  { params }: WorkPageProps,
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
   const { slug } = await params
   const project = getProject(slug)
 
@@ -25,6 +28,9 @@ export async function generateMetadata({ params }: WorkPageProps): Promise<Metad
     return {}
   }
 
+  // Setting openGraph or twitter here replaces the parent's, including the
+  // Work section's generated image, so carry the images over.
+  const resolvedParent = await parent
   const path = `/work/${project.slug}`
   const socialTitle = `${project.title} - Case Study by ${siteName}`
 
@@ -39,11 +45,13 @@ export async function generateMetadata({ params }: WorkPageProps): Promise<Metad
       siteName,
       locale: 'en_AU',
       type: 'article',
+      images: resolvedParent.openGraph?.images,
     },
     twitter: {
       card: 'summary_large_image',
       title: socialTitle,
       description: project.summary,
+      images: resolvedParent.twitter?.images,
     },
   }
 }
@@ -86,7 +94,7 @@ export default async function WorkCaseStudyPage({ params }: WorkPageProps) {
           <p>{project.role}</p>
 
           {project.sections.map((section) => (
-            <section key={section.heading} aria-label={section.heading}>
+            <section key={section.heading}>
               <h2>{section.heading}</h2>
               {section.paragraphs?.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>

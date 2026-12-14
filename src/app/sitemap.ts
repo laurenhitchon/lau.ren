@@ -11,5 +11,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...postSlugs.map((slug) => `/writing/${slug}`),
   ]
 
-  return paths.map((path) => ({ url: path === '/' ? siteUrl : `${siteUrl}${path}` }))
+  // Built with URL so a trailing slash on the configured site URL cannot double up.
+  return paths.map((path) => ({ url: new URL(path, siteUrl).toString().replace(/\/$/, '') }))
 }

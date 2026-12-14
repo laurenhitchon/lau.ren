@@ -6,7 +6,7 @@
  * from the sitemap, and nothing else reports it.
  */
 import assert from 'node:assert/strict'
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 import { projects } from '../src/app/work/projects.ts'
@@ -22,6 +22,15 @@ describe('writing posts', () => {
       .sort()
 
     assert.deepEqual([...postSlugs].sort(), folders)
+  })
+
+  it('gives every post its own canonical URL', () => {
+    // A post without one inherits the home page's canonical from the layout.
+    for (const slug of postSlugs) {
+      const source = readFileSync(new URL(`${slug}/page.tsx`, writingDir), 'utf8')
+
+      assert.ok(source.includes(`canonical: '/writing/${slug}'`), slug)
+    }
   })
 })
 
