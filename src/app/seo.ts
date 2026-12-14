@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 
 export const siteName = 'Lauren Hitchon'
 export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lau.ren'
+export const githubUrl = 'https://github.com/laurenhitchon'
+export const linkedinUrl = 'https://www.linkedin.com/in/laurenhitchon'
 
 export type PageSeo = {
   path: string
@@ -18,29 +20,39 @@ export const pages = {
   home: {
     path: '/',
     title: {
-      absolute: 'Lauren Hitchon - Technology Manager and Full Stack Developer',
+      absolute: 'Lauren Hitchon - Senior Frontend Developer',
     },
-    socialTitle: 'Lauren Hitchon - Technology Manager and Full Stack Developer',
+    socialTitle: 'Lauren Hitchon - Senior Frontend Developer',
     description:
-      'Portfolio of Lauren Hitchon, a technology manager, full stack developer and design systems practitioner building accessible public-sector digital products.',
+      'Portfolio of Lauren Hitchon, a senior frontend developer building accessible design systems and React applications for government.',
     eyebrow: 'Portfolio',
     imageTitle: 'Lauren Hitchon',
-    imageSubtitle: 'Technology leadership, full stack development and design systems.',
+    imageSubtitle: 'Senior frontend developer. Accessible design systems and React applications.',
     imageAlt:
-      'Lauren Hitchon portfolio preview for technology leadership, full stack development and design systems.',
+      'Lauren Hitchon portfolio preview: senior frontend developer building accessible design systems and React applications.',
   },
   resume: {
     path: '/resume',
-    title: 'Resume - Technology Leadership, Full Stack Development and Design Systems',
-    socialTitle:
-      'Lauren Hitchon Resume - Technology Leadership, Full Stack Development and Design Systems',
+    title: 'Resume - Senior Frontend Developer',
+    socialTitle: 'Lauren Hitchon Resume - Senior Frontend Developer',
     description:
-      'Career history, selected work and capabilities across technology leadership, full stack development, design systems, accessibility and web delivery.',
+      'Career history, selected work and capabilities across frontend and full stack development, design systems, accessibility and technical leadership.',
     eyebrow: 'Resume',
     imageTitle: 'Resume',
     imageSubtitle:
       'Selected work, capabilities and career history across accessible digital products.',
     imageAlt: 'Lauren Hitchon resume preview with selected work, capabilities and career history.',
+  },
+  work: {
+    path: '/work',
+    title: 'Work - Case Studies',
+    socialTitle: 'Lauren Hitchon Work - Case Studies',
+    description:
+      'Case studies by Lauren Hitchon: the problem, the decisions and the results behind shipped design systems, email tooling and web applications.',
+    eyebrow: 'Work',
+    imageTitle: 'Work',
+    imageSubtitle: 'Case studies from shipped design systems, email tooling and web applications.',
+    imageAlt: 'Lauren Hitchon work preview for case studies from shipped projects.',
   },
   writing: {
     path: '/writing',
@@ -61,12 +73,12 @@ export const pages = {
     },
     socialTitle: 'Contact Lauren Hitchon',
     description:
-      'Contact Lauren Hitchon about technology leadership, full stack development, design systems and accessible web delivery work.',
+      'Contact Lauren Hitchon about frontend and full stack development, design systems and accessible web delivery work.',
     eyebrow: 'Contact',
     imageTitle: 'Contact',
-    imageSubtitle: 'For technology leadership, full stack development and design systems work.',
+    imageSubtitle: 'For frontend development, design systems and accessible web delivery work.',
     imageAlt:
-      'Lauren Hitchon contact preview for technology leadership, full stack development and design systems work.',
+      'Lauren Hitchon contact preview for frontend development, design systems and accessible web delivery work.',
   },
 } as const satisfies Record<string, PageSeo>
 
