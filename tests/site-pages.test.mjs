@@ -69,6 +69,29 @@ describe('writing posts', () => {
     }
   })
 
+  it('lists posts newest first, the order the Writing index shows them in', () => {
+    const months = posts.map((post) => post.published)
+
+    assert.deepEqual(months, [...months].sort().reverse())
+  })
+
+  it('shows the same title and month on each post page as the list holds', () => {
+    for (const post of posts) {
+      const source = readFileSync(new URL(`${post.slug}/page.tsx`, writingDir), 'utf8')
+        .replace(/\s+/g, ' ')
+        .replace(/> /g, '>')
+        .replace(/ </g, '<')
+
+      assert.ok(source.includes(`<h1 id='post-title'>${post.title}</h1>`), post.slug)
+      assert.ok(
+        source.includes(
+          `<time className='post-date' dateTime='${post.published}'>${formatPublished(post.published)}</time>`,
+        ),
+        post.slug,
+      )
+    }
+  })
+
   it('formats the published month for the Writing index', () => {
     assert.equal(formatPublished('2026-10'), 'October 2026')
     assert.equal(formatPublished('2025-12'), 'December 2025')

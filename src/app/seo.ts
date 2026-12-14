@@ -11,7 +11,7 @@ const positioning =
   'senior frontend developer building accessible design systems and React applications for government'
 
 /** The same positioning as the home page description, as a sentence about the person. */
-export const personDescription = `S${positioning.slice(1)}.`
+export const personDescription = `${positioning.charAt(0).toUpperCase()}${positioning.slice(1)}.`
 
 export type PageSeo = {
   path: string
