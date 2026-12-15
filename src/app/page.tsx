@@ -11,6 +11,7 @@ import {
   siteName,
   siteUrl,
 } from './seo'
+import { ProjectCard } from './work/ProjectCard'
 import { projects } from './work/projects'
 
 export const metadata: Metadata = createPageMetadata(pages.home)
@@ -74,6 +75,14 @@ export default function Home() {
           I build component libraries, design tokens and full stack Next.js applications, and the
           tests and CI that keep them accessible after launch.
         </p>
+        <p className='hero-actions'>
+          <Link className='action-link action-link-primary' href='/contact'>
+            Get in touch
+          </Link>
+          <Link className='action-link' href='/work'>
+            See the case studies
+          </Link>
+        </p>
       </section>
 
       <section className='section-grid' aria-labelledby='selected-work-title'>
@@ -83,12 +92,7 @@ export default function Home() {
         </div>
         <div className='link-list'>
           {projects.map((project) => (
-            <article className='work-item' key={project.slug}>
-              <h3>
-                <Link href={`/work/${project.slug}`}>{project.title}</Link>
-              </h3>
-              <p>{project.summary}</p>
-            </article>
+            <ProjectCard key={project.slug} project={project} />
           ))}
         </div>
       </section>

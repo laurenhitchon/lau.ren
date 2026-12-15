@@ -14,6 +14,8 @@ export type Project = {
   title: string
   eyebrow: string
   summary: string
+  /** The result in one sentence, shown on cards in place of the summary. */
+  outcome: string
   role: string
   live: ProjectLink
   source?: ProjectLink
@@ -29,6 +31,8 @@ export const projects: readonly Project[] = [
     eyebrow: 'HTML email framework',
     summary:
       'A component framework, documentation site, email builder and signature generator for accessible NSW Government email.',
+    outcome:
+      'Cut median email HTML size by 16.1% across 94 templates, in a rebuild that gives NSW Government teams one tested set of email components.',
     role: 'Lead developer at Digital NSW. Built the original templates, then rebuilt the framework as a new major version.',
     live: { href: 'https://email.digital.nsw.gov.au', label: 'Current public site' },
     source: { href: 'https://www.npmjs.com/package/@nswds/email', label: 'npm package' },
@@ -71,6 +75,8 @@ export const projects: readonly Project[] = [
     eyebrow: 'Open source design system',
     summary:
       'Accessible components and front-end framework work for the design system used across NSW Government services.',
+    outcome:
+      'Shipped five accessible interactive components into the public design system used across NSW Government services.',
     role: 'Senior Front End Developer at Digital NSW, and an open source contributor since.',
     live: { href: 'https://designsystem.nsw.gov.au', label: 'Live site' },
     source: { href: 'https://github.com/NSWGTP/nsw-design-system', label: 'Code on GitHub' },
@@ -114,6 +120,8 @@ export const projects: readonly Project[] = [
     eyebrow: 'Portfolio site and contact pipeline',
     summary:
       'An industrial design portfolio with a contact pipeline that stores, rate limits and retries every enquiry.',
+    outcome:
+      'No enquiry is lost when the email provider is down: each one is stored first, then retried daily for up to 14 days.',
     role: 'Sole developer.',
     live: { href: 'https://bastian.com.au', label: 'Live site' },
     source: { href: 'https://github.com/laurenhitchon/bastianbuilt', label: 'Code on GitHub' },
@@ -129,8 +137,8 @@ export const projects: readonly Project[] = [
         heading: 'Decisions',
         items: [
           'Store first, send second. Every enquiry is written to PostgreSQL before the notification email is attempted, so a failed send never loses the message.',
-          'Retry on a schedule. A daily job resends anything still unsent, capped per run so a backlog cannot exhaust the email quota.',
-          'Rate limit per sender in Redis, and return Retry-After and rate limit headers so a blocked client knows when to try again.',
+          'Retry on a schedule. A daily job resends anything still unsent from the last 14 days, capped at 25 per run so a backlog cannot exhaust the email quota.',
+          'Rate limit each sender to five enquiries an hour in Redis, and return Retry-After and rate limit headers so a blocked client knows when to try again.',
           'Bound every field and escape user input before it reaches the database or the email.',
           'Check the rate limiter in the same daily job. A limiter that fails open is silent otherwise, so the job sends an alert when it cannot reach Redis.',
         ],
@@ -148,6 +156,8 @@ export const projects: readonly Project[] = [
     title: 'lau.ren',
     eyebrow: 'This site',
     summary: 'My own site: writing on design practice, a resume and a spam-protected contact form.',
+    outcome:
+      'Every page reads without JavaScript, and every pull request runs build, lint, type, format and test checks.',
     role: 'Designer and sole developer.',
     live: { href: 'https://lau.ren', label: 'Live site' },
     source: { href: 'https://github.com/laurenhitchon/lau.ren', label: 'Code on GitHub' },
@@ -165,7 +175,7 @@ export const projects: readonly Project[] = [
       {
         heading: 'Tests and CI',
         paragraphs: [
-          'Linting, type checking, tests and the production build run in GitHub Actions on every pull request. Releases are versioned automatically from commit messages, and the site is deployed on Vercel.',
+          'The production build, linting, type checking, formatting and tests run in GitHub Actions on every pull request. Releases are versioned automatically from commit messages, and the site is deployed on Vercel.',
         ],
       },
     ],
