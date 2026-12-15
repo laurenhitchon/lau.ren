@@ -9,7 +9,8 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
-import { createPostMetadata } from '../src/app/seo.ts'
+import { buildLlmsTxt } from '../src/app/llms.ts'
+import { createPostMetadata, pages, personDescription, siteName } from '../src/app/seo.ts'
 import { projects } from '../src/app/work/projects.ts'
 import { formatPublished, posts, postSlugs, requirePost } from '../src/app/writing/posts.ts'
 
@@ -136,6 +137,38 @@ describe('work case studies', () => {
           assert.ok(postSlugs.includes(link.href.slice('/writing/'.length)), link.href)
         }
       }
+    }
+  })
+})
+
+describe('llms.txt', () => {
+  const text = buildLlmsTxt({
+    siteName,
+    siteUrl: 'https://lau.ren/',
+    summary: personDescription,
+    pages: Object.values(pages),
+    projects,
+    posts,
+  })
+
+  it('opens with the site name and the one-line summary', () => {
+    assert.ok(text.startsWith(`# ${siteName}\n\n> ${personDescription}\n`))
+  })
+
+  it('links every page, case study and post once, with no doubled or trailing slash', () => {
+    const urls = [...text.matchAll(/\]\((.+?)\)/g)].map((match) => match[1])
+    const expected = [
+      ...Object.values(pages).map((page) => page.path),
+      ...projects.map((project) => `/work/${project.slug}`),
+      ...postSlugs.map((slug) => `/writing/${slug}`),
+    ].map((path) => `https://lau.ren${path === '/' ? '' : path}`)
+
+    assert.deepEqual(urls, expected)
+  })
+
+  it('describes every link', () => {
+    for (const line of text.split('\n').filter((entry) => entry.startsWith('- '))) {
+      assert.match(line, /^- \[.+\]\(https:.+\): .+/)
     }
   })
 })
