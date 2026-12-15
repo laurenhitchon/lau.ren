@@ -121,7 +121,7 @@ export const projects: readonly Project[] = [
     summary:
       'An industrial design portfolio with a contact pipeline that stores, rate limits and retries every enquiry.',
     outcome:
-      'No enquiry is lost when the email provider is down: each one is stored first, then retried daily, up to 25 a run.',
+      'No enquiry is lost when the email provider is down: each one is stored first, then retried daily for up to 14 days.',
     role: 'Sole developer.',
     live: { href: 'https://bastian.com.au', label: 'Live site' },
     source: { href: 'https://github.com/laurenhitchon/bastianbuilt', label: 'Code on GitHub' },
@@ -137,7 +137,7 @@ export const projects: readonly Project[] = [
         heading: 'Decisions',
         items: [
           'Store first, send second. Every enquiry is written to PostgreSQL before the notification email is attempted, so a failed send never loses the message.',
-          'Retry on a schedule. A daily job resends anything still unsent, capped at 25 per run so a backlog cannot exhaust the email quota.',
+          'Retry on a schedule. A daily job resends anything still unsent from the last 14 days, capped at 25 per run so a backlog cannot exhaust the email quota.',
           'Rate limit each sender to five enquiries an hour in Redis, and return Retry-After and rate limit headers so a blocked client knows when to try again.',
           'Bound every field and escape user input before it reaches the database or the email.',
           'Check the rate limiter in the same daily job. A limiter that fails open is silent otherwise, so the job sends an alert when it cannot reach Redis.',
@@ -157,7 +157,7 @@ export const projects: readonly Project[] = [
     eyebrow: 'This site',
     summary: 'My own site: writing on design practice, a resume and a spam-protected contact form.',
     outcome:
-      'Every page reads without JavaScript, and five checks run on every pull request: build, lint, types, format and tests.',
+      'Every page reads without JavaScript, and every pull request must pass the build, lint, type, format and test checks.',
     role: 'Designer and sole developer.',
     live: { href: 'https://lau.ren', label: 'Live site' },
     source: { href: 'https://github.com/laurenhitchon/lau.ren', label: 'Code on GitHub' },
@@ -175,7 +175,7 @@ export const projects: readonly Project[] = [
       {
         heading: 'Tests and CI',
         paragraphs: [
-          'Five checks run in GitHub Actions on every pull request: the production build, linting, type checking, formatting and tests. Releases are versioned automatically from commit messages, and the site is deployed on Vercel.',
+          'The production build, linting, type checking, formatting and tests run in GitHub Actions on every pull request. Releases are versioned automatically from commit messages, and the site is deployed on Vercel.',
         ],
       },
     ],
