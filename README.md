@@ -14,9 +14,9 @@ writing on design systems and front-end practice, and a contact form.
   the server, saved to PostgreSQL, then emailed. The message is stored before the email is sent,
   so a failed send does not lose it. See
   [`src/app/contact/actions.tsx`](src/app/contact/actions.tsx).
-- **Search and AI crawlers**: a sitemap, robots rules and an
-  [llms.txt](https://lau.ren/llms.txt) index are generated from the same page, project and post
-  lists, so they cannot drift from the site.
+- **Search and AI crawlers**: the sitemap and an [llms.txt](https://lau.ren/llms.txt) index are
+  generated from the same page, project and post lists, so they stay in step with the site. The
+  robots rules allow every crawler and point to the sitemap.
 
 ## How it is built
 
