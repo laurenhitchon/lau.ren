@@ -157,7 +157,7 @@ export const projects: readonly Project[] = [
     eyebrow: 'This site',
     summary: 'My own site: writing on design practice, a resume and a spam-protected contact form.',
     outcome:
-      'Every page reads without JavaScript, and every pull request must pass the build, lint, type, format and test checks.',
+      'Every page reads without JavaScript, and every pull request runs build, lint, type, format and test checks.',
     role: 'Designer and sole developer.',
     live: { href: 'https://lau.ren', label: 'Live site' },
     source: { href: 'https://github.com/laurenhitchon/lau.ren', label: 'Code on GitHub' },
