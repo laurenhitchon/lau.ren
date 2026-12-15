@@ -1,3 +1,9 @@
+## [1.6.0](https://github.com/laurenhitchon/lau.ren/compare/v1.5.0...v1.6.0) (2026-12-15)
+
+### Features
+
+* lead case study cards with results and add a contact prompt ([#73](https://github.com/laurenhitchon/lau.ren/issues/73)) ([fac225b](https://github.com/laurenhitchon/lau.ren/commit/fac225b85dd2778bd2a48d9d96d5bcde2764a3a4))
+
 ## [1.5.0](https://github.com/laurenhitchon/lau.ren/compare/v1.4.0...v1.5.0) (2026-12-15)
 
 ### Features
