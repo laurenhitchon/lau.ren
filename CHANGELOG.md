@@ -1,3 +1,9 @@
+## [1.4.0](https://github.com/laurenhitchon/lau.ren/compare/v1.3.6...v1.4.0) (2026-12-15)
+
+### Features
+
+* add work case studies and senior frontend positioning ([#72](https://github.com/laurenhitchon/lau.ren/issues/72)) ([59c6ba1](https://github.com/laurenhitchon/lau.ren/commit/59c6ba1b97f6b521688e534888777497d4937ec8))
+
 ## [1.3.6](https://github.com/laurenhitchon/lau.ren/compare/v1.3.5...v1.3.6) (2026-12-14)
 
 ### Bug Fixes
