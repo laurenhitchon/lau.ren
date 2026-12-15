@@ -180,6 +180,45 @@ a:hover {
   line-height: 1.55;
 }
 
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: clamp(1.75rem, 3vw, 2.5rem) 0 0;
+}
+
+.action-link {
+  border: 1px solid var(--foreground);
+  border-radius: 999px;
+  color: var(--foreground);
+  font-size: 0.92rem;
+  line-height: 1;
+  padding: 0.8rem 1rem 0.85rem;
+  text-decoration: none;
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+
+.action-link:hover {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.action-link-primary {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.action-link-primary:hover {
+  background: transparent;
+  color: var(--foreground);
+}
+
+.work-item .capability-list {
+  margin-top: 1rem;
+}
+
 .home-links {
   margin-top: clamp(1rem, 4vw, 4rem);
 }

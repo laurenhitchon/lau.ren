@@ -121,6 +121,9 @@ describe('work case studies', () => {
   it('gives every project a summary and at least one section with content', () => {
     for (const project of projects) {
       assert.ok(project.summary.length > 0, project.slug)
+      assert.ok(project.outcome.length > 0, project.slug)
+      assert.notEqual(project.outcome, project.summary, project.slug)
+      assert.ok(project.stack.length > 0, project.slug)
       assert.ok(project.sections.length > 0, project.slug)
       for (const section of project.sections) {
         const count = (section.paragraphs?.length ?? 0) + (section.items?.length ?? 0)

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 
 import { SiteFooter } from '../components/SiteFooter'
 import { SiteHeader } from '../components/SiteHeader'
 import { createPageMetadata, pages } from '../seo'
+import { ProjectCard } from './ProjectCard'
 import { projects } from './projects'
 
 export const metadata: Metadata = createPageMetadata(pages.work)
@@ -33,12 +33,7 @@ export default function WorkPage() {
         </div>
         <div className='link-list'>
           {projects.map((project) => (
-            <article className='work-item' key={project.slug}>
-              <h3>
-                <Link href={`/work/${project.slug}`}>{project.title}</Link>
-              </h3>
-              <p>{project.summary}</p>
-            </article>
+            <ProjectCard key={project.slug} project={project} />
           ))}
         </div>
       </section>
