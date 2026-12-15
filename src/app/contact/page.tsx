@@ -38,8 +38,8 @@ export default function ContactPage() {
         <p className='availability'>Contact</p>
         <h1 id='contact-title'>For thoughtful digital product work.</h1>
         <p className='lede'>
-          I am based in Albury, NSW, and work across technology leadership, full stack development,
-          design systems and accessible web delivery.
+          I am based in Albury, NSW, and work across frontend and full stack development, design
+          systems and accessible web delivery.
         </p>
       </section>
 

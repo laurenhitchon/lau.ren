@@ -1,16 +1,13 @@
-import type { Metadata } from 'next'
+import type { ResolvingMetadata } from 'next'
 import Link from 'next/link'
 
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
+import { createPostMetadata } from '../../seo'
+import { requirePost } from '../posts'
 
-export const metadata: Metadata = {
-  title: 'Maintenance should be a system',
-  description:
-    'How shared configuration, reusable CI and Renovate keep a fleet of Next.js applications consistent without hiding risk.',
-  alternates: {
-    canonical: '/writing/maintenance-should-be-a-system',
-  },
+export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
+  return createPostMetadata(requirePost('maintenance-should-be-a-system'), parent)
 }
 
 export default function MaintenanceShouldBeASystemPost() {

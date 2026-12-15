@@ -2,11 +2,35 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
-import { createPageMetadata, pages } from './seo'
+import {
+  createPageMetadata,
+  githubUrl,
+  linkedinUrl,
+  pages,
+  personDescription,
+  siteName,
+  siteUrl,
+} from './seo'
+import { projects } from './work/projects'
 
 export const metadata: Metadata = createPageMetadata(pages.home)
 
+const personJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: siteName,
+  url: siteUrl,
+  description: personDescription,
+  sameAs: [githubUrl, linkedinUrl],
+}
+
 const homeLinks = [
+  {
+    href: '/work',
+    title: 'Work',
+    description:
+      'Case studies: the problem, the decisions and the results behind shipped projects.',
+  },
   {
     href: '/resume',
     title: 'Resume',
@@ -21,13 +45,19 @@ const homeLinks = [
   {
     href: '/contact',
     title: 'Contact',
-    description: 'Get in touch about product, engineering, design systems or web delivery work.',
+    description: 'Get in touch about frontend, design systems or accessible web delivery work.',
   },
 ]
 
 export default function Home() {
   return (
     <main className='site-shell'>
+      <script
+        type='application/ld+json'
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(personJsonLd).replace(/</g, '\\u003c'),
+        }}
+      />
       <SiteHeader />
 
       <div className='vertical-name' aria-hidden='true'>
@@ -36,11 +66,31 @@ export default function Home() {
 
       <section className='home-hero' aria-labelledby='home-title'>
         <p className='availability'>Lauren Hitchon</p>
-        <h1 id='home-title'>Technology leadership, full stack development and design systems.</h1>
+        <h1 id='home-title'>
+          Senior frontend developer building accessible design systems and React applications for
+          government.
+        </h1>
         <p className='lede'>
-          I work across product strategy, accessible interface design and hands-on engineering for
-          public sector digital services.
+          I build component libraries, design tokens and full stack Next.js applications, and the
+          tests and CI that keep them accessible after launch.
         </p>
+      </section>
+
+      <section className='section-grid' aria-labelledby='selected-work-title'>
+        <div className='section-heading'>
+          <p>Selected work</p>
+          <h2 id='selected-work-title'>Case studies</h2>
+        </div>
+        <div className='link-list'>
+          {projects.map((project) => (
+            <article className='work-item' key={project.slug}>
+              <h3>
+                <Link href={`/work/${project.slug}`}>{project.title}</Link>
+              </h3>
+              <p>{project.summary}</p>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section className='section-grid home-links' aria-label='Site sections'>

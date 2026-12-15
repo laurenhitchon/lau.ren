@@ -1,7 +1,14 @@
+import type { ResolvingMetadata } from 'next'
 import Link from 'next/link'
 
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
+import { createPostMetadata } from '../../seo'
+import { requirePost } from '../posts'
+
+export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
+  return createPostMetadata(requirePost('colour-pairing-tool'), parent)
+}
 
 export default function ColourPairingToolPost() {
   return (

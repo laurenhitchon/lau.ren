@@ -1,3 +1,5 @@
+import { githubUrl, linkedinUrl } from '../seo'
+
 export function SiteFooter({
   showWebsite = true,
 }: Readonly<{
@@ -15,6 +17,12 @@ export function SiteFooter({
             lau.ren
           </a>
         ) : null}
+        <a href={githubUrl} target='_blank' rel='noreferrer'>
+          GitHub
+        </a>
+        <a href={linkedinUrl} target='_blank' rel='noreferrer'>
+          LinkedIn
+        </a>
       </div>
     </footer>
   )

@@ -1,16 +1,13 @@
-import type { Metadata } from 'next'
+import type { ResolvingMetadata } from 'next'
 import Link from 'next/link'
 
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
+import { createPostMetadata } from '../../seo'
+import { requirePost } from '../posts'
 
-export const metadata: Metadata = {
-  title: 'One pixel of page colour',
-  description:
-    'Debugging a 1px line under the footer logo in Windows Outlook, and what it taught about how Word measures a line box.',
-  alternates: {
-    canonical: '/writing/one-pixel-of-page-colour',
-  },
+export function generateMetadata(_props: unknown, parent: ResolvingMetadata) {
+  return createPostMetadata(requirePost('one-pixel-of-page-colour'), parent)
 }
 
 export default function OnePixelOfPageColourPost() {

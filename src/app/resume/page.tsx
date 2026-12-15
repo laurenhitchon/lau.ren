@@ -8,7 +8,7 @@ export const metadata: Metadata = createPageMetadata(pages.resume)
 
 const selectedWork = [
   {
-    title: 'Digital NSW HTML email system',
+    title: 'NSW Email Toolkit',
     href: 'https://email.digital.nsw.gov.au',
     description:
       'An accessible, reusable email framework for NSW Government, built end-to-end across templates, components, documentation and the supporting site.',
@@ -47,18 +47,18 @@ const selectedWork = [
 
 const experience = [
   {
-    period: 'Current',
-    role: 'Acting Technology Manager',
-    organisation: 'Department of Customer Service, Digital NSW',
-    summary:
-      'Product ownership, people leadership, strategy, vendor evaluation, roadmap planning and hands-on full stack delivery across digital products and platforms.',
-  },
-  {
     period: '2024 - current',
     role: 'Senior Application Administrator',
     organisation: 'Department of Customer Service, Digital NSW',
     summary:
       'Application administration, workflow optimisation, stakeholder support and internal tools built with Next.js, React, TypeScript, Node.js, authentication, APIs and database integrations.',
+  },
+  {
+    period: 'Feb - Sep 2026',
+    role: 'Acting Technology Manager',
+    organisation: 'Department of Customer Service, Digital NSW',
+    summary:
+      'Product ownership, people leadership, strategy, vendor evaluation, roadmap planning and hands-on full stack delivery across digital products and platforms.',
   },
   {
     period: '2023 - 2024',
@@ -72,7 +72,7 @@ const experience = [
     role: 'Developer',
     organisation: 'Department of Customer Service, Digital NSW',
     summary:
-      'Maintained government websites and digital channels, shipped email templates and contributed the foundations of the Digital NSW email system.',
+      'Maintained government websites and digital channels, shipped email templates and contributed the foundations of the NSW Email Toolkit.',
   },
   {
     period: '2016 - 2022',
@@ -80,6 +80,13 @@ const experience = [
     organisation: 'AlburyCity',
     summary:
       'Designed and shipped websites, applications, landing pages, UI systems and HTML email campaigns from concept through production.',
+  },
+  {
+    period: '2010 - 2016',
+    role: 'Freelance Front-End Developer',
+    organisation: 'Self-employed',
+    summary:
+      'Built websites, landing pages and email templates for small businesses and arts organisations in HTML, CSS, JavaScript and WordPress.',
   },
   {
     period: '2011 - 2015',
@@ -202,8 +209,7 @@ export default function ResumePage() {
         <div className='hero-copy'>
           <p className='availability'>Available for thoughtful digital product work</p>
           <h1 id='intro-title'>
-            Lauren Hitchon is a technology manager, full stack developer and design systems
-            practitioner.
+            Lauren Hitchon is a senior frontend developer and design systems practitioner.
           </h1>
           <p className='lede'>
             I build rich, accessible web products end-to-end: Next.js applications, authentication,
@@ -214,8 +220,8 @@ export default function ResumePage() {
         <aside className='hero-note' aria-label='Current focus'>
           <span>Now</span>
           <p>
-            Acting Technology Manager at Digital NSW, leading product strategy, delivery and people
-            management while staying close to the code.
+            Building accessible React and Next.js products at Digital NSW. Acted as Technology
+            Manager from February to September 2026.
           </p>
         </aside>
       </section>
