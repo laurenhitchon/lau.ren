@@ -52,8 +52,9 @@ describe('secret redaction', () => {
 
   it('redacts bearer tokens, provider tokens and private key blocks', () => {
     assert.equal(redact('Authorization: Bearer abc.def'), 'Authorization: Bearer [REDACTED]')
-    assert.equal(redact('ghp_abcdefghijklmnopqrstuvwxyz0123'), '[REDACTED_GITHUB_TOKEN]')
-    assert.equal(redact('AKIAABCDEFGHIJKLMNOP'), '[REDACTED_AWS_KEY]')
+    // Built at run time so no token-shaped literal sits in the repository.
+    assert.equal(redact(`ghp_${'a'.repeat(30)}`), '[REDACTED_GITHUB_TOKEN]')
+    assert.equal(redact(`AKIA${'A'.repeat(16)}`), '[REDACTED_AWS_KEY]')
     assert.equal(
       redact('-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\nafter'),
       '[REDACTED_PRIVATE_KEY_BLOCK]\nafter',
