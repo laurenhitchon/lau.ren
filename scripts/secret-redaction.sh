@@ -43,15 +43,37 @@ redact_sensitive_diff() {
     -e 's/-----END (RSA|OPENSSH|EC|DSA)? ?PRIVATE KEY-----/[REDACTED_PRIVATE_KEY_END]/g' \
   )"
 
-  # Common "key/value" secrets (env/yaml/ini/json) (best-effort broad).
+  # Common "key/value" secrets (env/yaml/ini/json), best-effort and broad.
+  #
+  # Names match in any letter case and anywhere inside a longer name, so
+  # PASSWORD=, RESEND_API_KEY= and AWS_SECRET_ACCESS_KEY= are caught as well as
+  # password: and api_key=. BSD sed has no case-insensitive flag, so each word
+  # is spelled as bracket pairs by _redaction_any_case.
+  local name
+  name="($(_redaction_any_case password)|$(_redaction_any_case passwd)|$(_redaction_any_case secret)|$(_redaction_any_case token)|$(_redaction_any_case api)[_-]?$(_redaction_any_case key))"
+  local authorization
+  authorization="$(_redaction_any_case authorization)"
+  local bearer
+  bearer="$(_redaction_any_case bearer)"
+
   printf '%s' "$redacted" | sed -E \
-    -e 's/("password"[[:space:]]*:[[:space:]]*")[^"]*"/\1[REDACTED]"/g' \
-    -e 's/("api[_-]?key"[[:space:]]*:[[:space:]]*")[^"]*"/\1[REDACTED]"/g' \
-    -e 's/("secret"[[:space:]]*:[[:space:]]*")[^"]*"/\1[REDACTED]"/g' \
-    -e 's/("token"[[:space:]]*:[[:space:]]*")[^"]*"/\1[REDACTED]"/g' \
-    -e 's/([Pp]assword[[:space:]]*[:=][[:space:]]*)[^[:space:]"'\''#]+/\1[REDACTED]/g' \
-    -e 's/(api[_-]?[Kk]ey[[:space:]]*[:=][[:space:]]*)[^[:space:]"'\''#]+/\1[REDACTED]/g' \
-    -e 's/([Ss]ecret[[:space:]]*[:=][[:space:]]*)[^[:space:]"'\''#]+/\1[REDACTED]/g' \
-    -e 's/([Tt]oken[[:space:]]*[:=][[:space:]]*)[^[:space:]"'\''#]+/\1[REDACTED]/g' \
-    -e 's/([Aa]uthorization[[:space:]]*[:=][[:space:]]*Bearer[[:space:]]+)[^[:space:]"'\''#]+/\1[REDACTED]/g'
+    -e 's#(://[^:/@[:space:]]+:)[^@/[:space:]]+@#\1[REDACTED]@#g' \
+    -e 's/("[A-Za-z0-9_-]*'"$name"'[A-Za-z0-9_-]*"[[:space:]]*:[[:space:]]*")[^"]*"/\1[REDACTED]"/g' \
+    -e 's/('"$name"'[A-Za-z0-9_]*[[:space:]]*[:=][[:space:]]*["'\'']?)[^[:space:]"'\''#]+/\1[REDACTED]/g' \
+    -e 's/('"$authorization"'[[:space:]]*[:=][[:space:]]*'"$bearer"'[[:space:]]+)[^[:space:]"'\''#]+/\1[REDACTED]/g'
+}
+
+# _redaction_any_case <word>
+#
+# Prints the word as an extended regular expression that matches it in any
+# letter case: "key" becomes "[Kk][Ee][Yy]".
+_redaction_any_case() {
+  printf '%s' "$1" | awk '{
+    out = ""
+    for (i = 1; i <= length($0); i++) {
+      c = substr($0, i, 1)
+      out = out (c ~ /[A-Za-z]/ ? "[" toupper(c) tolower(c) "]" : c)
+    }
+    printf "%s", out
+  }'
 }

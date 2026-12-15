@@ -24,8 +24,8 @@ export default function HowIBuildPage() {
           <h1 id='page-title'>How I build</h1>
           <p className='lede'>
             AI drafts a share of my code and my pull request text. Deciding what ships is still my
-            job. This page covers where the tools fit, the checks around them, and what data they
-            get to see.
+            job. This page covers where the tools fit, the checks around them, and what data the
+            pull request feature sends to a model.
           </p>
         </header>
 
@@ -39,11 +39,12 @@ export default function HowIBuildPage() {
           </p>
 
           <p>
-            On this site that means every change arrives as a pull request. Five CI jobs have to
-            pass before it can merge: build, lint, typecheck, format and tests. Every commit message
-            is linted. The main branch is protected, so nothing reaches it without those checks. Two
-            kinds of routine dependency update merge themselves once the checks pass. Everything
-            else waits until I have read the diff and said yes. The whole setup is written down in{' '}
+            On this site that means every change a person or an agent makes arrives as a pull
+            request. Five CI jobs have to pass before it can merge: build, lint, typecheck, format
+            and tests. Every commit message is linted. The main branch is protected, with one
+            exception: the release job pushes its own version commit. Two kinds of routine
+            dependency update merge themselves once the checks pass. Everything else waits until I
+            have read the diff and said yes. The whole setup is written down in{' '}
             <a href={repoFile('TOOLING.md')}>TOOLING.md</a>.
           </p>
 
@@ -77,21 +78,21 @@ export default function HowIBuildPage() {
 
           <ul>
             <li>
-              A generated title is tested against the same commit rules a person has to meet. If it
-              fails, it is thrown away and the title stays as it was.
+              A generated title has to have an allowed commit type and the Conventional Commit
+              header shape. If it does not, it is thrown away and the title stays as it was.
             </li>
             <li>
               The description prompt tells the model to describe only what the diff shows, and not
               to invent tests, issues or results.
             </li>
             <li>
-              Any failure leaves the pull request alone and logs a warning. The model can never
-              block a merge.
+              A failed model request leaves the pull request as it was and logs a warning. Neither
+              job is a required check, so the model can never block a merge.
             </li>
             <li>
-              The model and provider are pinned in one file,{' '}
+              The default model and provider are set in one file,{' '}
               <a href={repoFile('scripts/openai-config.sh')}>openai-config.sh</a>, so every script
-              changes together and the reason for the pin sits beside it.
+              changes together and the reason for the choice sits beside it.
             </li>
           </ul>
 
@@ -100,10 +101,11 @@ export default function HowIBuildPage() {
           <p>
             Requests go through an AI gateway. When the gateway answers that the account is out of
             credit, the <a href={repoFile('scripts/openai-request.sh')}>request helper</a> retries
-            once against Azure OpenAI. Nothing else triggers the fallback. An authentication error
-            or a bad response fails loudly, because a fallback that hides misconfiguration is worse
-            than no fallback. On this site only the gateway key is configured, so the fallback is
-            switched off here. It is switched on in the work repositories.
+            once against Azure OpenAI, using the deployment named in the same helper. Nothing else
+            triggers the fallback. An authentication error or a bad response is reported as an error
+            and not retried, because a fallback that hides misconfiguration is worse than no
+            fallback. On this site only the gateway key is configured, so the fallback is switched
+            off here. It is switched on in the work repositories.
           </p>
 
           <h3>Cost and time limits</h3>
@@ -111,8 +113,9 @@ export default function HowIBuildPage() {
           <p>
             Spend is capped by limits, not by hope. The description request reads at most 60,000
             bytes of diff and may write at most 1,200 output tokens. The title request may write at
-            most 200. Each job stops after 10 minutes. Both run once per pull request, when it is
-            opened or its title is edited.
+            most 200. Each job stops after 10 minutes. The description job runs once, when the pull
+            request opens. The title job runs when it opens, reopens or is edited, and only calls
+            the model while the title is not valid.
           </p>
 
           <h3>Known limits</h3>
@@ -141,19 +144,21 @@ export default function HowIBuildPage() {
             <li>
               the diff, after{' '}
               <a href={repoFile('scripts/secret-redaction.sh')}>secret-redaction.sh</a> has replaced
-              anything shaped like a key, token, password or private key block
+              the token, key, password and private key patterns it knows
             </li>
           </ul>
 
           <p>
-            Pull requests from forks and from bots are skipped. The job that holds the API key loads
-            its scripts from the base branch, so a pull request cannot change the code that runs
-            with that key.
+            Pull requests from forks and from bots are skipped, and forks never receive the API key.
+            The job that holds the key loads its helper scripts from the base branch. The workflow
+            file itself still comes from the pull request, so this protects against a changed
+            script, not against someone with write access editing the workflow.
           </p>
 
           <p>
             Nothing typed into the <Link href='/contact'>contact form</Link> on this site goes to a
-            language model. It is checked for spam and sent as an email.
+            language model. It is checked for spam, saved to the site database and sent to me as an
+            email.
           </p>
 
           <h2>What stays with me</h2>
