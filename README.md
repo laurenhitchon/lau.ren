@@ -67,4 +67,6 @@ npm run build
 ```
 
 The same checks run in GitHub Actions on every pull request and must pass before a merge to
-`main`. [TOOLING.md](TOOLING.md) covers the workflows, Renovate and the commit scripts.
+`main`. One exception: the workflow skips the production build when the repository's Actions
+variable `CI_SKIP_BUILD` is `true`. [TOOLING.md](TOOLING.md) covers the workflows, Renovate and
+the commit scripts.
