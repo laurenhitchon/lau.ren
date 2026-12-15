@@ -12,6 +12,7 @@ export function SiteHeader() {
         <Link href='/work'>Work</Link>
         <Link href='/resume'>Resume</Link>
         <Link href='/writing'>Writing</Link>
+        <Link href='/how-i-build'>How I build</Link>
         <Link href='/contact'>Contact</Link>
       </nav>
     </header>

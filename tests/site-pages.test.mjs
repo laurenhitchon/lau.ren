@@ -175,3 +175,49 @@ describe('llms.txt', () => {
     }
   })
 })
+
+describe('how I build', () => {
+  const root = new URL('../', import.meta.url)
+  const read = (path) => readFileSync(new URL(path, root), 'utf8')
+  // JSX wraps prose across lines, so compare on single-spaced text.
+  const page = read('src/app/how-i-build/page.tsx').replace(/\s+/g, ' ')
+  const description = read('.github/workflows/openai-pr-description.yml')
+  const title = read('.github/workflows/ai-pr-title.yml')
+
+  it('is linked from the primary navigation', () => {
+    assert.ok(read('src/app/components/SiteHeader.tsx').includes(`href='${pages.howIBuild.path}'`))
+  })
+
+  it('quotes the limits the description workflow actually sets', () => {
+    assert.ok(page.includes('at most 60,000 bytes of diff'))
+    assert.ok(description.includes('head -c 60000 "$diff_file"'))
+    assert.ok(page.includes('at most 1,200 output tokens'))
+    assert.ok(description.includes('openai_responses_text "$system" "$user" 1200'))
+  })
+
+  it('quotes the limits the title workflow actually sets', () => {
+    assert.ok(page.includes('The title request may write at most 200.'))
+    assert.ok(title.includes('openai_responses_text "$system" "$user" 200'))
+  })
+
+  it('quotes the job timeout both workflows set', () => {
+    assert.ok(page.includes('Each job stops after 10 minutes.'))
+    assert.ok(description.includes('timeout-minutes: 10'))
+    assert.ok(title.includes('timeout-minutes: 10'))
+  })
+
+  it('says the fallback is off here only while the workflows pass no Azure key', () => {
+    assert.ok(page.includes('so the fallback is switched off here'))
+    assert.ok(!description.includes('AZURE_OPENAI_API_KEY'))
+    assert.ok(!title.includes('AZURE_OPENAI_API_KEY'))
+  })
+
+  it('links only to repository files that exist', () => {
+    const files = [...page.matchAll(/repoFile\('(.+?)'\)/g)].map((match) => match[1])
+
+    assert.ok(files.length > 0)
+    for (const file of files) {
+      assert.doesNotThrow(() => read(file), file)
+    }
+  })
+})

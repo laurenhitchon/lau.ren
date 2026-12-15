@@ -73,6 +73,18 @@ export const pages = {
     imageAlt:
       'Lauren Hitchon writing preview for notes on design systems, accessibility and front-end practice.',
   },
+  howIBuild: {
+    path: '/how-i-build',
+    title: 'How I Build - AI Tooling and Judgment',
+    socialTitle: 'How Lauren Hitchon Builds - AI Tooling and Judgment',
+    description:
+      'How Lauren Hitchon uses AI in software delivery: where it helps, the checks around it, a production LLM feature with its limits, and what data it sees.',
+    eyebrow: 'How I build',
+    imageTitle: 'How I build',
+    imageSubtitle: 'Where AI helps, the checks around it, and what data it sees.',
+    imageAlt:
+      'Lauren Hitchon how I build preview: where AI helps in delivery, the checks around it and what data it sees.',
+  },
   contact: {
     path: '/contact',
     title: {
