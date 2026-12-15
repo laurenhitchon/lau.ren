@@ -45,9 +45,11 @@ redact_sensitive_diff() {
 
   # Common "key/value" secrets (env/yaml/ini/json), best-effort and broad.
   #
-  # Names match in any letter case and anywhere inside a longer name, so
-  # PASSWORD=, RESEND_API_KEY= and AWS_SECRET_ACCESS_KEY= are caught as well as
-  # password: and api_key=. BSD sed has no case-insensitive flag, so each word
+  # Names match in any letter case and inside a longer name, so PASSWORD=,
+  # RESEND_API_KEY= and AWS_SECRET_ACCESS_KEY= are caught as well as password:
+  # and api_key=. A name may only continue after an underscore (or a hyphen in
+  # a quoted key), so plural or compound words such as `tokens:` and
+  # `tokenSet =` are left alone. BSD sed has no case-insensitive flag, so each word
   # is spelled as bracket pairs by _redaction_any_case.
   local name
   name="($(_redaction_any_case password)|$(_redaction_any_case passwd)|$(_redaction_any_case secret)|$(_redaction_any_case token)|$(_redaction_any_case api)[_-]?$(_redaction_any_case key))"
@@ -58,8 +60,8 @@ redact_sensitive_diff() {
 
   printf '%s' "$redacted" | sed -E \
     -e 's#(://[^:/@[:space:]]+:)[^@/[:space:]]+@#\1[REDACTED]@#g' \
-    -e 's/("[A-Za-z0-9_-]*'"$name"'[A-Za-z0-9_-]*"[[:space:]]*:[[:space:]]*")[^"]*"/\1[REDACTED]"/g' \
-    -e 's/('"$name"'[A-Za-z0-9_]*[[:space:]]*[:=][[:space:]]*["'\'']?)[^[:space:]"'\''#]+/\1[REDACTED]/g' \
+    -e 's/("[A-Za-z0-9_-]*'"$name"'([_-][A-Za-z0-9_-]*)?"[[:space:]]*:[[:space:]]*")[^"]*"/\1[REDACTED]"/g' \
+    -e 's/('"$name"'(_[A-Za-z0-9_]*)?[[:space:]]*[:=][[:space:]]*["'\'']?)[^[:space:]"'\''#]+/\1[REDACTED]/g' \
     -e 's/('"$authorization"'[[:space:]]*[:=][[:space:]]*'"$bearer"'[[:space:]]+)[^[:space:]"'\''#]+/\1[REDACTED]/g'
 }
 

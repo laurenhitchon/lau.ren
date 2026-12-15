@@ -64,4 +64,16 @@ describe('secret redaction', () => {
   it('leaves ordinary lines unchanged', () => {
     assert.equal(redact('+plain line: value'), '+plain line: value')
   })
+
+  it('leaves words that only start with a secret name unchanged', () => {
+    const lines = [
+      '  tokens: colourTokens,',
+      'const tokenSet = loadTokens()',
+      '  "tokens": "./dist/tokens.json",',
+    ]
+
+    for (const line of lines) {
+      assert.equal(redact(line), line)
+    }
+  })
 })
