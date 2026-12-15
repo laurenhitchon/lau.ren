@@ -37,7 +37,8 @@ describe('writing posts', () => {
       assert.equal(metadata.alternates.canonical, `/writing/${post.slug}`)
       assert.equal(metadata.openGraph.url, `/writing/${post.slug}`)
       assert.equal(metadata.openGraph.title, post.title)
-      assert.equal(metadata.openGraph.publishedTime, post.published)
+      // A month alone is not a valid Open Graph date, so none is sent.
+      assert.equal(metadata.openGraph.publishedTime, undefined)
       assert.equal(metadata.twitter.title, post.title)
       assert.deepEqual(metadata.openGraph.images, images)
       assert.deepEqual(metadata.twitter.images, images)

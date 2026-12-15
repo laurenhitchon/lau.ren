@@ -117,6 +117,9 @@ export function createPageMetadata(page: PageSeo): Metadata {
  * home page's social title and URL from the root layout, so each post states
  * its own. Setting openGraph or twitter replaces the parent's, including the
  * Writing section's generated image, so the images are carried over.
+ *
+ * No published time is set: a post records its month only, and Open Graph
+ * expects a full date.
  */
 export async function createPostMetadata(post: Post, parent: ResolvingMetadata): Promise<Metadata> {
   const resolvedParent = await parent
@@ -135,7 +138,6 @@ export async function createPostMetadata(post: Post, parent: ResolvingMetadata):
       siteName,
       locale: 'en_AU',
       type: 'article',
-      publishedTime: post.published,
       images: resolvedParent.openGraph?.images,
     },
     twitter: {
