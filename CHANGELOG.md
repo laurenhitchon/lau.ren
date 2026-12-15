@@ -1,3 +1,9 @@
+## [1.5.0](https://github.com/laurenhitchon/lau.ren/compare/v1.4.0...v1.5.0) (2026-12-15)
+
+### Features
+
+* add llms.txt and replace the template README ([#74](https://github.com/laurenhitchon/lau.ren/issues/74)) ([e84b513](https://github.com/laurenhitchon/lau.ren/commit/e84b513ee75031b82865c3c9dbad7c072ee1f379))
+
 ## [1.4.0](https://github.com/laurenhitchon/lau.ren/compare/v1.3.6...v1.4.0) (2026-12-15)
 
 ### Features
