@@ -20,7 +20,7 @@ export default function HowIBuildPage() {
 
       <article className='article' aria-labelledby='page-title'>
         <header className='article-header'>
-          <p className='availability'>AI tooling and judgment</p>
+          <p className='availability'>AI tooling and judgement</p>
           <h1 id='page-title'>How I build</h1>
           <p className='lede'>
             AI drafts a share of my code and my pull request text. Deciding what ships is still my

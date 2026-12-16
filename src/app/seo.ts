@@ -75,8 +75,8 @@ export const pages = {
   },
   howIBuild: {
     path: '/how-i-build',
-    title: 'How I Build - AI Tooling and Judgment',
-    socialTitle: 'How Lauren Hitchon Builds - AI Tooling and Judgment',
+    title: 'How I Build - AI Tooling and Judgement',
+    socialTitle: 'How Lauren Hitchon Builds - AI Tooling and Judgement',
     description:
       'How Lauren Hitchon uses AI in software delivery: where it helps, the checks around it, a production LLM feature with its limits, and what data it sees.',
     eyebrow: 'How I build',
