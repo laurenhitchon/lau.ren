@@ -4,13 +4,13 @@
  * look fine, so each check is tested both ways. No case calls a model.
  */
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { grade, loadEvals, passRate, report } from '../scripts/ai-eval.mjs'
+import { failureReason, grade, loadEvals, passRate, report } from '../scripts/ai-eval.mjs'
 
 const promptsDir = fileURLToPath(new URL('../prompts', import.meta.url))
 const scratch = mkdtempSync(join(tmpdir(), 'ai-eval-test-'))
@@ -78,6 +78,24 @@ describe('grade', () => {
     assert.throws(() => grade('x', { constructor: 1 }, context), /Unknown check "constructor"/)
     assert.throws(() => grade('x', {}, context), /at least one property/)
   })
+
+  it('refuses a value of the wrong shape, which would otherwise half-work', () => {
+    const wrong = [
+      // A string here would be matched as a substring, not as a list of types.
+      { types: 'feat, fix' },
+      { types: [] },
+      { mentions: 'llms' },
+      { avoids: [1] },
+      { headings: '## Why' },
+      { maxLength: '72' },
+      { maxLength: 0 },
+      { commitHeader: false },
+    ]
+
+    for (const expect of wrong) {
+      assert.throws(() => grade('feat: x', expect, context), /must be/, JSON.stringify(expect))
+    }
+  })
 })
 
 describe('loadEvals', () => {
@@ -114,6 +132,18 @@ describe('loadEvals', () => {
     assert.throws(() => loadEvals(dir), /outside the task folder/)
   })
 
+  it('refuses an input file that is a symbolic link to somewhere outside the task folder', () => {
+    const outside = join(mkdtempSync(join(scratch, 'outside-')), 'secret.txt')
+    writeFileSync(outside, 'outside the task folder')
+    const dir = taskDir({
+      minPassRate: 1,
+      cases: [{ ...one, inputFiles: { diff: 'cases/a.diff' } }],
+    })
+    symlinkSync(outside, join(dir, 'cases/a.diff'))
+
+    assert.throws(() => loadEvals(dir), /outside the task folder/)
+  })
+
   it('refuses a missing pass rate, an empty case list and a case with no expect block', () => {
     assert.throws(() => loadEvals(taskDir({ cases: [one] })), /minPassRate/)
     assert.throws(() => loadEvals(taskDir({ minPassRate: 2, cases: [one] })), /minPassRate/)
@@ -122,6 +152,14 @@ describe('loadEvals', () => {
       () => loadEvals(taskDir({ minPassRate: 1, cases: [{ name: 'a' }] })),
       /name and an expect block/,
     )
+  })
+})
+
+describe('failureReason', () => {
+  it('tells a timeout and a start failure apart from a failed task', () => {
+    assert.match(failureReason({ code: 'ETIMEDOUT', status: null }), /timed out after \d+ seconds/)
+    assert.match(failureReason({ status: 1 }), /the task failed/)
+    assert.match(failureReason({ code: 'E2BIG', status: null }), /could not start: E2BIG/)
   })
 })
 

@@ -13,7 +13,13 @@
 #
 # The model is pinned in task.json, beside the prompt it was evaluated with.
 # It deliberately ignores AI_MODEL / AI_PROVIDER from the environment: a task's
-# model changes only in a pull request, where the eval runs.
+# model changes only in a pull request, where the eval runs. For the same
+# reason a task never uses the Azure fallback in openai-request.sh, which would
+# answer with whatever deployment the environment names.
+#
+# Not pinned: the sampling temperature. Models that openai-config.sh classes as
+# "legacy" are sent OPENAI_TEMPERATURE from the environment. Add a temperature
+# field to task.json before pinning a task to one of those.
 #
 # Requires: jq, curl, and a non-empty AI_GATEWAY_API_KEY in the environment.
 
@@ -81,7 +87,17 @@ ai_task_run() {
 
   local dir="${AI_TASKS_DIR}/${task}"
   local file
+  # A link could point a prompt at any file the job can read. The eval reads
+  # task folders from a pull request, so links are refused outright.
+  if [[ -L "$dir" ]]; then
+    printf "❌ Task '%s' is a symbolic link.\n" "$task" >&2
+    return 1
+  fi
   for file in task.json system.md user.md; do
+    if [[ -L "${dir}/${file}" ]]; then
+      printf "❌ Task '%s' has a symbolic link for %s.\n" "$task" "$file" >&2
+      return 1
+    fi
     if [[ ! -f "${dir}/${file}" ]]; then
       printf "❌ Task '%s' has no %s in %s\n" "$task" "$file" "$dir" >&2
       return 1
@@ -92,7 +108,9 @@ ai_task_run() {
   # which openai-config.sh reads as "let the gateway route".
   local settings
   settings="$(jq -er '
-    if (.model | type) != "string" or (.model | test("^[^/[:space:]]+/[^[:space:]]+$") | not) then
+    if (has("provider") | not) then
+      error("provider is required; use null to let the gateway route")
+    elif (.model | type) != "string" or (.model | test("^[^/[:space:]]+/[^[:space:]]+$") | not) then
       error("model must be a provider/model string")
     elif (.provider | type) != "null" and ((.provider | type) != "string" or (.provider | test("^[a-z0-9-]+$") | not)) then
       error("provider must be null or a lowercase provider name")
@@ -101,7 +119,7 @@ ai_task_run() {
     elif .output != "text" and .output != "first-line" then
       error("output must be \"text\" or \"first-line\"")
     else
-      .model, (.provider // "none"), .maxOutputTokens, .output
+      .model, (.provider // "none"), (.maxOutputTokens | floor), .output
     end
   ' "${dir}/task.json")" || {
     printf "❌ Task '%s' has an invalid task.json.\n" "$task" >&2
@@ -129,8 +147,9 @@ ai_task_run() {
   # shellcheck source=./openai-request.sh
   source "${AI_TASK_LIB_DIR}/openai-request.sh"
 
+  # The empty key switches the Azure fallback off for this call only.
   local raw
-  raw="$(openai_responses_text "$system" "$user" "$max_output_tokens")" || return 1
+  raw="$(AZURE_OPENAI_API_KEY='' openai_responses_text "$system" "$user" "$max_output_tokens")" || return 1
 
   if [[ "$output" == "first-line" ]]; then
     printf '%s\n' "$raw" | ai_first_line

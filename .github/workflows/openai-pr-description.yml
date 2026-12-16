@@ -62,7 +62,7 @@ jobs:
           diff="$(redact_sensitive_diff "$diff")"
           title="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)"
           summary="$(ai_task_run pr-description "title=$title" "diff=$diff")" || {
-            echo "::warning::The AI request failed; leaving the description empty."
+            echo "::warning::The AI task failed (see the log above); leaving the description empty."
             exit 0
           }
           if [[ -z "${summary//[[:space:]]/}" ]]; then

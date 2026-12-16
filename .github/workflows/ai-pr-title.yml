@@ -59,7 +59,7 @@ jobs:
           # shellcheck source=/dev/null
           source scripts/ai-task.sh
           candidate="$(ai_task_run pr-title "types=$types" "title=$PR_TITLE" "commits=$commits" "files=$files")" || {
-            echo "::warning::The AI request failed; leaving the title unchanged."
+            echo "::warning::The AI task failed (see the log above); leaving the title unchanged."
             exit 0
           }
           if [[ ! "$candidate" =~ $regex ]]; then

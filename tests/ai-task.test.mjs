@@ -14,6 +14,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -105,6 +106,7 @@ describe('ai_task_run', () => {
     join(bin, 'curl'),
     [
       '#!/usr/bin/env bash',
+      'printf "call\\n" >> "$STUB_PAYLOAD_FILE.calls"',
       'while [[ $# -gt 0 ]]; do',
       '  if [[ "$1" == "-d" ]]; then printf "%s" "$2" > "$STUB_PAYLOAD_FILE"; fi',
       '  shift',
@@ -127,8 +129,9 @@ describe('ai_task_run', () => {
     return dir
   }
 
-  const run = (tasksDir, args, { text = 'ok', env = {} } = {}) => {
-    const payloadFile = join(mkdtempSync(join(scratch, 'payload-')), 'payload.json')
+  const newPayloadFile = () => join(mkdtempSync(join(scratch, 'payload-')), 'payload.json')
+
+  const run = (tasksDir, args, { text = 'ok', env = {}, payloadFile = newPayloadFile() } = {}) => {
     const output = call('ai_task_run', args, {
       env: {
         PATH: `${bin}:${process.env.PATH}`,
@@ -140,8 +143,11 @@ describe('ai_task_run', () => {
         ...env,
       },
     })
-    return { output, payload: JSON.parse(readFileSync(payloadFile, 'utf8')) }
+    const sent = readFileSync(payloadFile, 'utf8')
+    return { output, sent, payload: JSON.parse(sent) }
   }
+
+  const calls = (payloadFile) => readFileSync(`${payloadFile}.calls`, 'utf8').split('\n').length - 1
 
   const valid = {
     model: 'openai/gpt-5-test',
@@ -190,10 +196,31 @@ describe('ai_task_run', () => {
     assert.equal(output, 'feat: add a page\n')
   })
 
-  it('fails when the request fails', () => {
-    assert.throws(() =>
-      run(task(valid), ['demo', 'types=x', 'title=y'], { env: { STUB_STATUS: '402' } }),
+  it('fails when the gateway returns an error', () => {
+    const body = JSON.stringify({ error: { type: 'server_error', message: 'boom' } })
+
+    assert.throws(
+      () => run(task(valid), ['demo', 'types=x', 'title=y'], { env: { STUB_BODY: body } }),
+      /API error \(server_error\): boom/,
     )
+  })
+
+  it('does not fall back to Azure, which would answer with a model the task is not pinned to', () => {
+    const payloadFile = newPayloadFile()
+
+    assert.throws(
+      () =>
+        run(task(valid), ['demo', 'types=x', 'title=y'], {
+          payloadFile,
+          env: {
+            STUB_STATUS: '402',
+            AZURE_OPENAI_API_KEY: randomUUID(),
+            AZURE_OPENAI_ENDPOINT: 'https://azure.invalid',
+          },
+        }),
+      /out of credits/,
+    )
+    assert.equal(calls(payloadFile), 1)
   })
 
   it('refuses an invalid task.json', () => {
@@ -204,6 +231,8 @@ describe('ai_task_run', () => {
       { ...valid, maxOutputTokens: 1.5 },
       { ...valid, output: 'json' },
       { model: valid.model },
+      // No provider key: a misspelt key must not quietly remove the pin.
+      { model: valid.model, maxOutputTokens: 200, output: 'text' },
     ]
 
     for (const config of broken) {
@@ -215,9 +244,30 @@ describe('ai_task_run', () => {
     }
   })
 
+  it('sends a whole number of output tokens however the number is written', () => {
+    const dir = task(valid)
+    writeFileSync(
+      join(dir, 'demo/task.json'),
+      '{"model":"openai/gpt-5-test","provider":"azure","maxOutputTokens":200.0,"output":"text"}',
+    )
+    const { sent } = run(dir, ['demo', 'types=x', 'title=y'])
+
+    assert.match(sent, /"max_output_tokens":\s*200[,}\s]/)
+  })
+
   it('refuses a task that does not exist or is not a plain name', () => {
     assert.throws(() => run(task(valid), ['missing']), /has no task\.json/)
     assert.throws(() => run(task(valid), ['../demo']), /Invalid task name/)
+  })
+
+  it('refuses a prompt file that is a symbolic link', () => {
+    const dir = task(valid)
+    const outside = join(mkdtempSync(join(scratch, 'outside-')), 'secret.txt')
+    writeFileSync(outside, 'outside the task folder')
+    rmSync(join(dir, 'demo/system.md'))
+    symlinkSync(outside, join(dir, 'demo/system.md'))
+
+    assert.throws(() => run(dir, ['demo', 'types=x', 'title=y']), /symbolic link for system\.md/)
   })
 })
 

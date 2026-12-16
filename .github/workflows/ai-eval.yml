@@ -1,7 +1,11 @@
 # Runs the eval cases in prompts/*/evals.json against the model each task is
 # pinned to, and writes the score to the job summary. It runs when a prompt, a
-# pinned model or the request scripts change, so the change is measured before
-# it merges.
+# pinned model or an eval case changes, so the change is measured before it
+# merges.
+#
+# A change to the scripts is not measured on its own pull request: this job
+# loads them from the base commit. Run the workflow by hand on main after such
+# a change merges.
 #
 # Not a required check: model output varies between runs, so a red result is
 # information for the reviewer, not a gate.
@@ -11,12 +15,6 @@ on:
   pull_request:
     paths:
       - prompts/**
-      - scripts/ai-task.sh
-      - scripts/ai-eval.mjs
-      - scripts/openai-config.sh
-      - scripts/openai-request.sh
-      - scripts/conventional-commit-config.sh
-      - commit-types.mjs
       - .github/workflows/ai-eval.yml
   workflow_dispatch:
 

@@ -6,16 +6,16 @@ time.
 
 ## GitHub Actions workflows
 
-| Workflow                    | Runs on                                                                   | What it does                                                                                                                                        |
-| --------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`                    | Pull requests                                                             | Five jobs: install and build, lint, typecheck, format check and tests. Each job runs the matching `package.json` script.                            |
-| `commitlint.yml`            | Pull requests                                                             | Lints every commit in the PR against `commitlint.config.mjs`.                                                                                       |
-| `validate-branch-name.yml`  | Pull requests                                                             | Checks the branch name against `scripts/branch-name-config.sh`, read from the base commit.                                                          |
-| `commit-types-sync.yml`     | PRs and pushes touching the commit-type files                             | Runs `scripts/check-commit-types-sync.sh`.                                                                                                          |
-| `ai-pr-title.yml`           | PR opened, reopened or edited                                             | Rewrites a title that is not a Conventional Commit header, using the AI Gateway. A valid title is never changed.                                    |
-| `openai-pr-description.yml` | PR opened                                                                 | Writes a description when the PR has none. The diff is redacted with `scripts/secret-redaction.sh` first.                                           |
-| `ai-eval.yml`               | PRs touching a prompt, a pinned model or the request scripts; manual runs | Runs the eval cases in `prompts/` against each task's pinned model and writes the score to the job summary.                                         |
-| `release.yml`               | Push to `main`                                                            | Runs semantic-release with `release.config.mjs`. Opens a "Release failed on main" issue on failure and closes it after the next successful release. |
+| Workflow                    | Runs on                                       | What it does                                                                                                                                        |
+| --------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`                    | Pull requests                                 | Five jobs: install and build, lint, typecheck, format check and tests. Each job runs the matching `package.json` script.                            |
+| `commitlint.yml`            | Pull requests                                 | Lints every commit in the PR against `commitlint.config.mjs`.                                                                                       |
+| `validate-branch-name.yml`  | Pull requests                                 | Checks the branch name against `scripts/branch-name-config.sh`, read from the base commit.                                                          |
+| `commit-types-sync.yml`     | PRs and pushes touching the commit-type files | Runs `scripts/check-commit-types-sync.sh`.                                                                                                          |
+| `ai-pr-title.yml`           | PR opened, reopened or edited                 | Rewrites a title that is not a Conventional Commit header, using the AI Gateway. A valid title is never changed.                                    |
+| `openai-pr-description.yml` | PR opened                                     | Writes a description when the PR has none. The diff is redacted with `scripts/secret-redaction.sh` first.                                           |
+| `ai-eval.yml`               | PRs touching `prompts/`; manual runs          | Runs the eval cases in `prompts/` against each task's pinned model and writes the score to the job summary.                                         |
+| `release.yml`               | Push to `main`                                | Runs semantic-release with `release.config.mjs`. Opens a "Release failed on main" issue on failure and closes it after the next successful release. |
 
 - **Required checks.** The "Protect main" ruleset requires `commitlint / commitlint`
   and `install / install`, `install / lint`, `install / typecheck`,
@@ -37,8 +37,8 @@ time.
 - **Evals are not a required check.** Model output varies between runs, so a
   red `ai-eval.yml` result informs the review and does not block the merge. Its
   runner comes from the base commit and the prompts and cases from the pull
-  request, so a change to `scripts/ai-eval.mjs` or `scripts/ai-task.sh` is first
-  used by the eval on the pull request after it merges.
+  request. A change to the scripts is therefore not measured on its own pull
+  request: run the workflow by hand on `main` after it merges.
 - **Untested by PRs.** `release.yml` runs only on pushes to `main`. A change to
   it is first exercised by the next merge.
 - **Action pins.** Actions are pinned to commit SHAs. Renovate keeps the pins
@@ -84,7 +84,9 @@ Each model task the workflows run is a folder under `prompts/`:
 `scripts/ai-task.sh` loads a task and sends the request. A task always uses
 the model in its own `task.json`; the `AI_MODEL` and `AI_PROVIDER` environment
 variables apply only to the local scripts that use the shared default in
-`scripts/openai-config.sh`.
+`scripts/openai-config.sh`. A task also never uses the Azure fallback: if the
+gateway is out of credits the task fails, so a reply always comes from the
+pinned model. A task folder may not contain symbolic links.
 
 `scripts/ai-eval.mjs` sends every case through the same function the workflows
 call and grades the reply. A case can require a valid commit header

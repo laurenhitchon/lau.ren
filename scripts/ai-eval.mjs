@@ -17,7 +17,7 @@
  * network call.
  */
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -33,10 +33,8 @@ const CALL_TIMEOUT_MS = 120_000
  * context, and returns a reason when the output fails or null when it passes.
  */
 const checks = {
-  commitHeader: (output, wanted, context) =>
-    wanted === true && !context.matchesCommitRule(output)
-      ? 'does not follow the commit rules'
-      : null,
+  commitHeader: (output, _wanted, context) =>
+    context.matchesCommitRule(output) ? null : 'does not follow the commit rules',
 
   maxLength: (output, limit) =>
     output.length > limit ? `is ${output.length} characters, over the limit of ${limit}` : null,
@@ -65,6 +63,19 @@ const checks = {
   },
 }
 
+const isStrings = (value) =>
+  Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string')
+
+/** What each check's value must look like, so a mistyped case cannot half-work. */
+const shapes = {
+  commitHeader: [(value) => value === true, 'true'],
+  maxLength: [(value) => Number.isInteger(value) && value > 0, 'a positive whole number'],
+  types: [isStrings, 'a list of commit types'],
+  mentions: [isStrings, 'a list of patterns'],
+  avoids: [isStrings, 'a list of patterns'],
+  headings: [isStrings, 'a list of headings'],
+}
+
 /**
  * Grades one output against a case's `expect` block.
  *
@@ -81,6 +92,10 @@ export function grade(output, expect, context) {
     if (!Object.hasOwn(checks, name)) {
       throw new Error(`Unknown check "${name}". Known checks: ${Object.keys(checks).join(', ')}`)
     }
+    const [fits, wanted] = shapes[name]
+    if (!fits(expect[name])) {
+      throw new Error(`The value of "${name}" must be ${wanted}.`)
+    }
     const reason = checks[name](output, expect[name], context)
     return reason ? [reason] : []
   })
@@ -92,7 +107,21 @@ export function grade(output, expect, context) {
  * that would be unreadable as a JSON string.
  */
 export function loadEvals(taskDir) {
-  const { minPassRate, cases } = JSON.parse(readFileSync(join(taskDir, 'evals.json'), 'utf8'))
+  // Real paths, so a symbolic link cannot lead a read out of the task folder.
+  // The eval workflow reads task folders from a pull request.
+  const root = realpathSync(taskDir)
+  const read = (file, what) => {
+    const outside = new Error(`${taskDir}: ${what} reads a file outside the task folder.`)
+    // Checked as written first, so a path that leaves the folder is refused
+    // whether or not anything exists there.
+    const named = resolve(root, file)
+    if (!named.startsWith(root + sep)) throw outside
+    const path = realpathSync(named)
+    if (!path.startsWith(root + sep)) throw outside
+    return readFileSync(path, 'utf8')
+  }
+
+  const { minPassRate, cases } = JSON.parse(read('evals.json', 'evals.json'))
 
   if (typeof minPassRate !== 'number' || minPassRate < 0 || minPassRate > 1) {
     throw new Error(`${taskDir}: minPassRate must be a number from 0 to 1.`)
@@ -101,8 +130,6 @@ export function loadEvals(taskDir) {
     throw new Error(`${taskDir}: evals.json needs at least one case.`)
   }
 
-  const root = resolve(taskDir)
-
   return {
     minPassRate,
     cases: cases.map(({ name, inputs = {}, inputFiles = {}, expect }) => {
@@ -110,13 +137,10 @@ export function loadEvals(taskDir) {
         throw new Error(`${taskDir}: every case needs a name and an expect block.`)
       }
 
-      const fromFiles = Object.entries(inputFiles).map(([input, file]) => {
-        const path = resolve(root, file)
-        if (!path.startsWith(root + sep)) {
-          throw new Error(`${taskDir}: case "${name}" reads a file outside the task folder.`)
-        }
-        return [input, readFileSync(path, 'utf8')]
-      })
+      const fromFiles = Object.entries(inputFiles).map(([input, file]) => [
+        input,
+        read(file, `case "${name}"`),
+      ])
 
       return { name, inputs: { ...inputs, ...Object.fromEntries(fromFiles) }, expect }
     }),
@@ -161,6 +185,17 @@ function bash(script, args, env = {}) {
   })
 }
 
+/** Says why a case produced no output, from the error execFileSync threw. */
+export function failureReason(error) {
+  if (error.code === 'ETIMEDOUT') {
+    return `timed out after ${CALL_TIMEOUT_MS / 1000} seconds`
+  }
+  if (typeof error.status === 'number') {
+    return 'the task failed (see the job log)'
+  }
+  return `could not start: ${error.code ?? error.message}`
+}
+
 function commitRule() {
   const regex = execFileSync(commitConfig, ['regex'], { encoding: 'utf8' }).trim()
   const types = execFileSync(commitConfig, ['csv'], { encoding: 'utf8' }).trim()
@@ -196,8 +231,8 @@ function runTask(promptsDir, task, context) {
         [taskLibrary, task, ...values.map(([key, value]) => `${key}=${value}`)],
         { AI_TASKS_DIR: promptsDir },
       ).trim()
-    } catch {
-      return { name, output: '', failures: ['the request failed (see the job log)'] }
+    } catch (error) {
+      return { name, output: '', failures: [failureReason(error)] }
     }
     return { name, output, failures: grade(output, expect, context) }
   })
