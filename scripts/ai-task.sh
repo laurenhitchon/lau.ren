@@ -5,23 +5,20 @@
 # pull request does.
 #
 # A task is a folder under prompts/:
-#   task.json   model, provider, maxOutputTokens and output (see ai_task_run)
+#   task.json   model, fallbackModel, effort, maxOutputTokens and output
+#               (see ai_task_run)
 #   system.md   the system prompt
 #   user.md     the user prompt
 # Both prompts may hold {{name}} placeholders, filled from the name=value
 # arguments of ai_task_run.
 #
-# The model is pinned in task.json, beside the prompt it was evaluated with.
-# It deliberately ignores AI_MODEL / AI_PROVIDER from the environment: a task's
-# model changes only in a pull request, where the eval runs. For the same
-# reason a task never uses the Azure fallback in openai-request.sh, which would
-# answer with whatever deployment the environment names.
+# The model, the fallback model and the effort are pinned in task.json, beside
+# the prompt they were evaluated with. A task deliberately ignores AI_MODEL,
+# AI_FALLBACK_MODEL and AI_EFFORT from the environment: they change only in a
+# pull request, where the eval runs.
 #
-# Not pinned: the sampling temperature. Models that openai-config.sh classes as
-# "legacy" are sent OPENAI_TEMPERATURE from the environment. Add a temperature
-# field to task.json before pinning a task to one of those.
-#
-# Requires: jq, curl, and a non-empty AI_GATEWAY_API_KEY in the environment.
+# Requires: jq, curl, and a non-empty PERSONAL_ANTHROPIC_API_KEY in the
+# environment. PERSONAL_OPENROUTER_API_KEY is optional; see ai-request.sh.
 
 AI_TASK_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -71,8 +68,10 @@ ai_first_line() {
 #
 # Loads prompts/<task>, sends one request and prints the result on stdout.
 # task.json fields, all required:
-#   model            gateway model id in provider/model form
-#   provider         gateway provider to pin, or null for the gateway's routing
+#   model            Anthropic model id, such as claude-sonnet-5-5
+#   fallbackModel    OpenRouter model id in vendor/model form, or null for no
+#                    fallback
+#   effort           "low", "medium" or "high"
 #   maxOutputTokens  positive integer
 #   output           "text" (the reply as is) or "first-line" (ai_first_line)
 # Returns 1 with a diagnostic on stderr for a missing or invalid task, a
@@ -107,32 +106,35 @@ ai_task_run() {
 
   # \A and \z, not ^ and $: $ also matches before a final newline, and a
   # value with a newline in it would shift the lines read below.
-  # One line per field, in a fixed order. `provider: null` prints as "none",
-  # which openai-config.sh reads as "let the gateway route".
+  # One line per field, in a fixed order. `fallbackModel: null` prints as
+  # "none", which is turned into "no fallback" below.
   local settings
   settings="$(jq -er '
-    if (has("provider") | not) then
-      error("provider is required; use null to let the gateway route")
-    elif (.model | type) != "string" or (.model | test("\\A[^/[:space:]]+/[^[:space:]]+\\z") | not) then
-      error("model must be a provider/model string")
-    elif (.provider | type) != "null" and ((.provider | type) != "string" or (.provider | test("\\A[a-z0-9-]+\\z") | not)) then
-      error("provider must be null or a lowercase provider name")
+    if (has("fallbackModel") | not) then
+      error("fallbackModel is required; use null for no fallback")
+    elif (.model | type) != "string" or (.model | test("\\A[a-z0-9][a-z0-9.-]*\\z") | not) then
+      error("model must be an Anthropic model id")
+    elif (.fallbackModel | type) != "null" and ((.fallbackModel | type) != "string" or (.fallbackModel | test("\\A[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9.:-]*\\z") | not)) then
+      error("fallbackModel must be null or a vendor/model string")
+    elif .effort != "low" and .effort != "medium" and .effort != "high" then
+      error("effort must be \"low\", \"medium\" or \"high\"")
     elif (.maxOutputTokens | type) != "number" or .maxOutputTokens < 1 or .maxOutputTokens != (.maxOutputTokens | floor) then
       error("maxOutputTokens must be a positive integer")
     elif .output != "text" and .output != "first-line" then
       error("output must be \"text\" or \"first-line\"")
     else
-      .model, (.provider // "none"), (.maxOutputTokens | floor), .output
+      .model, (.fallbackModel // "none"), .effort, (.maxOutputTokens | floor), .output
     end
   ' "${dir}/task.json")" || {
     printf "❌ Task '%s' has an invalid task.json.\n" "$task" >&2
     return 1
   }
 
-  local model provider max_output_tokens output
+  local model fallback_model effort max_output_tokens output
   {
     IFS= read -r model
-    IFS= read -r provider
+    IFS= read -r fallback_model
+    IFS= read -r effort
     IFS= read -r max_output_tokens
     IFS= read -r output
   } <<<"$settings"
@@ -141,18 +143,16 @@ ai_task_run() {
   system="$(ai_task_render "${dir}/system.md" "$@")" || return 1
   user="$(ai_task_render "${dir}/user.md" "$@")" || return 1
 
-  # Sourced here, after the pin is set, because openai-config.sh classifies the
-  # model (and so the request parameters) at the moment it is sourced.
-  # shellcheck disable=SC2034  # read by openai-config.sh and openai-request.sh
-  AI_MODEL="$model"
-  # shellcheck disable=SC2034
-  AI_PROVIDER="$provider"
-  # shellcheck source=./openai-request.sh
-  source "${AI_TASK_LIB_DIR}/openai-request.sh"
+  [[ "$fallback_model" == "none" ]] && fallback_model=""
 
-  # The empty key switches the Azure fallback off for this call only.
+  # shellcheck source=./ai-request.sh
+  source "${AI_TASK_LIB_DIR}/ai-request.sh"
+
+  # The pins go in as per-call variables, so nothing in the environment can
+  # change which model answers a task.
   local raw
-  raw="$(AZURE_OPENAI_API_KEY='' openai_responses_text "$system" "$user" "$max_output_tokens")" || return 1
+  raw="$(AI_MODEL="$model" AI_FALLBACK_MODEL="$fallback_model" AI_EFFORT="$effort" \
+    ai_text "$system" "$user" "$max_output_tokens")" || return 1
 
   if [[ "$output" == "first-line" ]]; then
     printf '%s\n' "$raw" | ai_first_line

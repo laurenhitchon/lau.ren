@@ -12,7 +12,7 @@
  *   node scripts/ai-eval.mjs
  *
  * Reads the tasks from AI_TASKS_DIR, or prompts/ when it is not set. Exits 1
- * when a task scores below its minPassRate. Needs AI_GATEWAY_API_KEY.
+ * when a task scores below its minPassRate. Needs PERSONAL_ANTHROPIC_API_KEY.
  * The graders are exported so tests/ai-eval.test.mjs can check them without a
  * network call.
  */
@@ -26,10 +26,16 @@ const taskLibrary = join(scriptsDir, 'ai-task.sh')
 const commitConfig = join(scriptsDir, 'conventional-commit-config.sh')
 
 /**
- * One model call may take this long before the case counts as failed. Ten
- * cases at this limit still fit inside the eval job's 15 minutes.
+ * One case may take this long before it counts as failed. Ten cases at this
+ * limit still fit inside the eval job's 15 minutes.
  */
-const CALL_TIMEOUT_MS = 60_000
+const CALL_TIMEOUT_MS = 85_000
+
+/**
+ * Seconds one request may take (see scripts/ai-request.sh). Two fit inside
+ * CALL_TIMEOUT_MS, so a request that hangs can still reach the fallback.
+ */
+const REQUEST_TIMEOUT_SECONDS = 40
 
 /**
  * Each check takes the output, the value the case gave for it and the eval
@@ -209,7 +215,7 @@ export function report(task, model, minPassRate, results) {
 function bash(script, args, env = {}) {
   return execFileSync('bash', ['-c', script, 'bash', ...args], {
     encoding: 'utf8',
-    env: { ...process.env, ...env },
+    env: { ...process.env, AI_REQUEST_TIMEOUT: String(REQUEST_TIMEOUT_SECONDS), ...env },
     timeout: CALL_TIMEOUT_MS,
     maxBuffer: 16 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -276,8 +282,8 @@ function main() {
   // code always look at one copy of the prompts.
   const promptsDir = resolve(process.env.AI_TASKS_DIR || join(scriptsDir, '..', 'prompts'))
 
-  if (!process.env.AI_GATEWAY_API_KEY) {
-    throw new Error('AI_GATEWAY_API_KEY is not set.')
+  if (!process.env.PERSONAL_ANTHROPIC_API_KEY) {
+    throw new Error('PERSONAL_ANTHROPIC_API_KEY is not set.')
   }
 
   const tasks = readdirSync(promptsDir, { withFileTypes: true })
