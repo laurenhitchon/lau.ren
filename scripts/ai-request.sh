@@ -51,12 +51,12 @@ _ai_post() {
   local label="$1" url="$2" payload="$3"
   shift 3
 
-  # Headers go in a file and curl's own messages to another, both in a
-  # directory only this user can read. A key on the command line would show in
-  # the process list, and a warning mixed into the body would break parsing.
-  local tmp
-  tmp="$(mktemp -d)" || return 1
-  printf '%s\n' "$@" "Content-Type: application/json" >"${tmp}/headers"
+  # Headers reach curl through a pipe: a key on the command line would show
+  # in the process list, and one in a file could be left behind. curl's own
+  # messages go to a file, because a warning mixed into the body would break
+  # parsing.
+  local stderr_file
+  stderr_file="$(mktemp)" || return 1
 
   # -q: ignore ~/.curlrc, which could add output or change the request.
   # `|| curl_status=$?` keeps a transport failure from tripping the caller's
@@ -65,11 +65,11 @@ _ai_post() {
   # stdin so a large diff cannot exceed the argument length limit.
   local raw curl_status=0 curl_stderr
   raw="$(printf '%s' "$payload" | curl -q -sS --max-time "$AI_REQUEST_TIMEOUT" "$url" \
-    -H "@${tmp}/headers" \
+    -H @<(printf '%s\n' "$@" "Content-Type: application/json") \
     -w $'\n__HTTP_STATUS__:%{http_code}' \
-    --data-binary @- 2>"${tmp}/stderr")" || curl_status=$?
-  curl_stderr="$(head -c 400 "${tmp}/stderr" 2>/dev/null || true)"
-  rm -rf "$tmp"
+    --data-binary @- 2>"$stderr_file")" || curl_status=$?
+  curl_stderr="$(head -c 400 "$stderr_file" 2>/dev/null || true)"
+  rm -f "$stderr_file"
 
   if [[ $curl_status -ne 0 ]]; then
     printf "❌ %s request failed (curl exit code: %s).\n%s\n" "$label" "$curl_status" "$curl_stderr" >&2

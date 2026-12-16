@@ -29,13 +29,13 @@ const commitConfig = join(scriptsDir, 'conventional-commit-config.sh')
  * One case may take this long before it counts as failed. Ten cases at this
  * limit still fit inside the eval job's 15 minutes.
  */
-const CALL_TIMEOUT_MS = 60_000
+const CALL_TIMEOUT_MS = 85_000
 
 /**
  * Seconds one request may take (see scripts/ai-request.sh). Two fit inside
  * CALL_TIMEOUT_MS, so a request that hangs can still reach the fallback.
  */
-const REQUEST_TIMEOUT_SECONDS = 25
+const REQUEST_TIMEOUT_SECONDS = 40
 
 /**
  * Each check takes the output, the value the case gave for it and the eval
