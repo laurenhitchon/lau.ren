@@ -78,6 +78,10 @@ from the base commit and receive only the `AI_GATEWAY_API_KEY` secret.
 - The Azure fallback in `scripts/openai-request.sh` is not configured: the repository has no Azure
   secrets.
 - Neither line is a required check.
+- Both lines have been idle in practice: every recent pull request already had a valid title and a
+  description, so no recent run called the model. On 16 December 2026 the gateway answered HTTP 402
+  (out of credits) for the key in the local shell. Whether the repository's secret is on the same
+  account was not checked.
 - The description is written once, when the pull request opens. Later pushes do not update it.
 
 ### Checks and gates
@@ -96,8 +100,12 @@ from the base commit and receive only the `AI_GATEWAY_API_KEY` secret.
 
 ### Review and security
 
-- **Code review, dependency review and security scanning are run by hand** in an assistant session.
-  No workflow runs them.
+- **Code review and code security scanning are run by hand** in an assistant session. No workflow
+  runs them.
+- **Two outside apps report on each pull request.** A Snyk check tests dependency manifest changes
+  (on pull request 76 it reported "No manifest changes detected"), and Vercel builds a preview
+  deployment. Neither is a required check. What the Snyk check covers beyond manifests was not
+  checked.
 - **GitHub secret scanning and push protection are on.** Scanning for non-provider patterns is off.
   There are no open secret scanning alerts.
 - **Code scanning has never run.** The API reports no analysis for the repository.
@@ -173,10 +181,13 @@ Closes gaps 2 and 3 and starts on known limit (c). Depends on nothing.
   for that change, it mentions what the change is about and it avoids named wrong claims. For a
   description: both headings are present, each changed area is mentioned, and nothing listed as
   invented appears. The score is the share of cases that pass.
-- **When it runs.** On a pull request that changes a prompt, a pinned model or the request scripts,
-  and on demand. The runner comes from the base commit and the prompts and cases from the pull
-  request, which keeps the existing rule that code holding the key is never taken from the branch.
-  It is not a required check, because model output varies between runs.
+- **When it runs.** On a pull request that changes anything under `prompts/` (a prompt, a pinned
+  model or an eval case), and on demand. The runner comes from the base commit and the prompts and
+  cases from the pull request, which keeps the existing rule that code holding the key is never
+  taken from the branch. A change to the scripts is therefore measured by a manual run on `main`
+  after it merges. It is not a required check, because model output varies between runs.
+- **No fallback.** A task never uses the Azure fallback, so a reply always comes from the pinned
+  model. If the gateway is out of credits, the task fails.
 - **Verified by.** Unit tests for template rendering, task loading and every grader, with no
   network. The eval job's summary table on the first pull request that changes a prompt.
 - **Limits it leaves.** Property checks approximate "a fair summary"; they do not prove it. A
@@ -245,6 +256,10 @@ Closes the first half of gap 1. Depends on nothing.
 - **Files.** New workflows under `.github/workflows/`, `TOOLING.md`.
 - **Verified by.** A scratch pull request with a known-bad workflow line, and one that adds a
   dependency with a known advisory, each fail the matching station.
+- **Before it starts.** `shellcheck` reports five warnings in the existing scripts today (all
+  SC2337, `grep -q` in a pipeline under `pipefail`). They need fixing or an explicit exception
+  first, or the new station fails on day one. The Snyk app already comments on manifest changes, so
+  the dependency station should add to it, not repeat it.
 - **Open question for Lauren.** Dependency review and code scanning are GitHub features whose
   availability for this repository must be confirmed in its settings before the step starts.
   Whether any station becomes a required check is a ruleset change only she makes.
