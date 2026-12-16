@@ -10,6 +10,8 @@ writing on design systems and front-end practice, and a contact form.
   rendered by one page template.
 - **Writing** at [/writing](https://lau.ren/writing): one folder per post, listed in
   [`src/app/writing/posts.ts`](src/app/writing/posts.ts).
+- **How I build** at [/how-i-build](https://lau.ren/how-i-build): where AI fits in the work, the
+  checks around it and what data the pull request feature sends to a model.
 - **Contact form** at [/contact](https://lau.ren/contact): verified with Cloudflare Turnstile on
   the server, saved to PostgreSQL, then emailed. The message is stored before the email is sent,
   so a failed send does not lose it. See

@@ -312,6 +312,15 @@ a:hover {
   line-height: 1.05;
 }
 
+.article-body h3 {
+  margin: clamp(1.8rem, 3.5vw, 2.6rem) 0 0.75rem;
+  font-family: var(--font-heading);
+  font-size: clamp(1.3rem, 2vw, 1.6rem);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.15;
+}
+
 .article-footer {
   padding: clamp(2rem, 5vw, 4rem) 0 0;
 }
