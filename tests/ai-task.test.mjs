@@ -37,12 +37,16 @@ after(() => rmSync(scratch, { recursive: true, force: true }))
 
 /** Calls one function from the library and returns what it printed. */
 const call = (fn, args, { env = {}, input } = {}) =>
-  execFileSync('bash', ['-c', 'source "$1"; shift; "$@"', 'bash', library, fn, ...args], {
-    encoding: 'utf8',
-    env: { ...process.env, ...env },
-    input,
-    stdio: ['pipe', 'pipe', 'pipe'],
-  })
+  execFileSync(
+    'bash',
+    ['-c', 'set -euo pipefail; source "$1"; shift; "$@"', 'bash', library, fn, ...args],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, ...env },
+      input,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  )
 
 const template = (text) => {
   const file = join(mkdtempSync(join(scratch, 'template-')), 'template.md')
@@ -114,11 +118,13 @@ describe('ai_task_run', () => {
     join(bin, 'curl'),
     [
       '#!/usr/bin/env bash',
-      'url=""; headers=""',
+      'url=""; headers=""; format=""',
       'while [[ $# -gt 0 ]]; do',
       '  case "$1" in',
-      '    -H) headers+="$2"$\'\\n\'; shift ;;',
-      '    --max-time|-w|--data-binary) shift ;;',
+      '    -H) value="$2"; [[ "$value" == @* ]] && value="$(cat "${value#@}")"',
+      '        headers+="$value"$\'\\n\'; shift ;;',
+      '    -w) format="$2"; shift ;;',
+      '    --max-time|--data-binary) shift ;;',
       '    http*) url="$1" ;;',
       '  esac',
       '  shift',
@@ -127,11 +133,14 @@ describe('ai_task_run', () => {
       'jq -cn --arg url "$url" --arg headers "$headers" --arg body "$body" \\',
       '  \'{url: $url, headers: $headers, body: $body}\' >> "$STUB_LOG"',
       'if [[ "$url" == *openrouter* ]]; then',
-      '  printf \'%s\\n__HTTP_STATUS__:%s\' "$STUB_FALLBACK_BODY" "${STUB_FALLBACK_STATUS:-200}"',
+      '  reply="$STUB_FALLBACK_BODY"; status="${STUB_FALLBACK_STATUS:-200}"',
       'else',
       '  [[ -n "${STUB_EXIT:-}" ]] && { echo "curl: (28) timed out" >&2; exit "$STUB_EXIT"; }',
-      '  printf \'%s\\n__HTTP_STATUS__:%s\' "$STUB_BODY" "${STUB_STATUS:-200}"',
+      '  reply="$STUB_BODY"; status="${STUB_STATUS:-200}"',
       'fi',
+      '[[ -n "${STUB_WARNING:-}" ]] && echo "$STUB_WARNING" >&2',
+      '# Like curl: the body, then the -w format with the status filled in.',
+      'printf \'%s%s\' "$reply" "${format//%\\{http_code\\}/$status}"',
       '',
     ].join('\n'),
   )
@@ -282,8 +291,9 @@ describe('ai_task_run', () => {
       { STUB_STATUS: '402', STUB_BODY: error('billing_error', 'no credit') },
       { STUB_STATUS: '429', STUB_BODY: error('rate_limit_error', 'slow down') },
       { STUB_STATUS: '529', STUB_BODY: error('overloaded_error', 'busy') },
-      { STUB_STATUS: '400', STUB_BODY: error('invalid_request_error', 'credit balance too low') },
+      { STUB_STATUS: '500', STUB_BODY: error('api_error', 'oops') },
       { STUB_STATUS: '502', STUB_BODY: '<html>bad gateway</html>' },
+      { STUB_STATUS: '408', STUB_BODY: error('timeout_error', 'too slow') },
       { STUB_EXIT: '28' },
     ]
 
@@ -318,34 +328,41 @@ describe('ai_task_run', () => {
     }
   })
 
-  it('does not fall back when Anthropic rejects the key, so a setup mistake stays visible', () => {
-    for (const status of ['401', '403']) {
+  it('does not fall back on a setup mistake, so it stays visible', () => {
+    const mistakes = [
+      ['401', error('authentication_error', 'invalid x-api-key'), /authentication_error/],
+      ['403', error('permission_error', 'not allowed'), /permission_error/],
+      ['404', error('not_found_error', 'model: claude-typo'), /not_found_error/],
+      ['400', error('invalid_request_error', 'bad field'), /invalid_request_error/],
+      ['401', '<html>sign in</html>', /other than a JSON object \(HTTP 401\)/],
+      ['200', '"just a string"', /other than a JSON object \(HTTP 200\)/],
+      ['404', JSON.stringify({ error: 'Not found' }), /HTTP 404, unknown\): Not found/],
+    ]
+
+    for (const [status, body, pattern] of mistakes) {
       const sent = failing(
         valid,
         {
           STUB_STATUS: status,
-          STUB_BODY: error('authentication_error', 'invalid x-api-key'),
+          STUB_BODY: body,
           PERSONAL_OPENROUTER_API_KEY: fallbackKey,
           STUB_FALLBACK_BODY: fallbackReply('should not be used'),
         },
-        /authentication_error/,
+        pattern,
       )
 
-      assert.equal(sent.length, 1, status)
+      assert.equal(sent.length, 1, `${status} ${body}`)
     }
   })
 
-  it('does not fall back when the model declines or returns no text', () => {
+  it('does not fall back when the model declines, is cut off or returns no text', () => {
     const replies = [
       [reply('', { stop_reason: 'refusal', stop_details: { category: 'cyber' } }), /declined/],
       [reply('partial', { stop_reason: 'refusal' }), /declined/],
-      [
-        JSON.stringify({
-          content: [{ type: 'thinking', thinking: '' }],
-          stop_reason: 'max_tokens',
-        }),
-        /no text \(stop reason: max_tokens\)/,
-      ],
+      // A title cut off part-way is not a title.
+      [reply('feat: add a pa', { stop_reason: 'max_tokens' }), /output limit of 200 tokens/],
+      [JSON.stringify({ content: [{ type: 'thinking', thinking: '' }] }), /returned no text/],
+      [JSON.stringify({ content: 'not a list' }), /returned no text/],
     ]
 
     for (const [body, pattern] of replies) {
@@ -363,6 +380,38 @@ describe('ai_task_run', () => {
     }
   })
 
+  it('reads the reply when curl also prints a warning', () => {
+    const { output } = run(task(valid), ['demo', 'types=x', 'title=y'], {
+      text: 'the reply',
+      env: { STUB_WARNING: 'Warning: something curl wanted to say' },
+    })
+
+    assert.equal(output, 'the reply')
+  })
+
+  it('never prints a key in its error output', () => {
+    for (const env of [
+      { STUB_STATUS: '401', STUB_BODY: error('authentication_error', 'bad key') },
+      { STUB_EXIT: '28' },
+    ]) {
+      try {
+        run(task(valid), ['demo', 'types=x', 'title=y'], {
+          env: {
+            ...env,
+            PERSONAL_OPENROUTER_API_KEY: fallbackKey,
+            STUB_FALLBACK_STATUS: '500',
+            STUB_FALLBACK_BODY: 'x',
+          },
+        })
+        assert.fail('expected the request to fail')
+      } catch (failure) {
+        const printed = `${failure.stdout ?? ''}${failure.stderr ?? ''}`
+        assert.match(printed, /❌/)
+        assert.ok(!printed.includes(primaryKey) && !printed.includes(fallbackKey))
+      }
+    }
+  })
+
   it('does not fall back when the task pins no fallback model', () => {
     const sent = failing(
       { ...valid, fallbackModel: null },
@@ -371,6 +420,8 @@ describe('ai_task_run', () => {
         STUB_BODY: error('overloaded_error', 'busy'),
         PERSONAL_OPENROUTER_API_KEY: fallbackKey,
         STUB_FALLBACK_BODY: fallbackReply('should not be used'),
+        // Exported by a developer for the local scripts; a task ignores it.
+        AI_FALLBACK_MODEL: 'other/model',
       },
       /overloaded_error/,
     )
@@ -390,6 +441,18 @@ describe('ai_task_run', () => {
       {
         STUB_FALLBACK_BODY: JSON.stringify({ choices: [{ message: { content: null } }] }),
         pattern: /OpenRouter returned no text/,
+      },
+      {
+        STUB_FALLBACK_BODY: JSON.stringify({
+          choices: [{ message: { content: 'feat: add a pa' }, finish_reason: 'length' }],
+        }),
+        pattern: /OpenRouter stopped at the output limit/,
+      },
+      {
+        STUB_FALLBACK_BODY: JSON.stringify({
+          choices: [{ error: { code: 502, message: 'upstream is down' }, message: {} }],
+        }),
+        pattern: /from the model provider: upstream is down/,
       },
     ]
 

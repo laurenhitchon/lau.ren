@@ -26,10 +26,16 @@ const taskLibrary = join(scriptsDir, 'ai-task.sh')
 const commitConfig = join(scriptsDir, 'conventional-commit-config.sh')
 
 /**
- * One model call may take this long before the case counts as failed. Ten
- * cases at this limit still fit inside the eval job's 15 minutes.
+ * One case may take this long before it counts as failed. Ten cases at this
+ * limit still fit inside the eval job's 15 minutes.
  */
 const CALL_TIMEOUT_MS = 60_000
+
+/**
+ * Seconds one request may take (see scripts/ai-request.sh). Two fit inside
+ * CALL_TIMEOUT_MS, so a request that hangs can still reach the fallback.
+ */
+const REQUEST_TIMEOUT_SECONDS = 25
 
 /**
  * Each check takes the output, the value the case gave for it and the eval
@@ -209,7 +215,7 @@ export function report(task, model, minPassRate, results) {
 function bash(script, args, env = {}) {
   return execFileSync('bash', ['-c', script, 'bash', ...args], {
     encoding: 'utf8',
-    env: { ...process.env, ...env },
+    env: { ...process.env, AI_REQUEST_TIMEOUT: String(REQUEST_TIMEOUT_SECONDS), ...env },
     timeout: CALL_TIMEOUT_MS,
     maxBuffer: 16 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'inherit'],

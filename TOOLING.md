@@ -90,12 +90,18 @@ effort in its own `task.json`; the `AI_MODEL`, `AI_FALLBACK_MODEL` and
 shared defaults in `scripts/ai-request.sh`. A task folder may not contain
 symbolic links.
 
-If the Anthropic request fails and `PERSONAL_OPENROUTER_API_KEY` is set, the
-request is sent once more through OpenRouter to the task's `fallbackModel`,
-which names the same model. A rejected Anthropic key is not retried, so a setup
-mistake stays visible. Neither is a reply the model declined to give or one cut
-off before any text. Set `fallbackModel` to `null` to switch the fallback off
-for a task.
+If Anthropic cannot serve the request and `PERSONAL_OPENROUTER_API_KEY` is set,
+the request is sent once more through OpenRouter to the task's `fallbackModel`,
+which names the same model. That covers a timeout or network failure, a billing
+error (HTTP 402), a rate or spend limit (429) and a server error (5xx). Any
+other failure is final, so a setup mistake such as a rejected key or an unknown
+model stays visible. A reply the model declined to give, or one cut off by the
+output limit, is final too. Set `fallbackModel` to `null` to switch the
+fallback off for a task.
+
+The local scripts use the defaults in `scripts/ai-request.sh`. Setting
+`AI_MODEL` without `AI_FALLBACK_MODEL` switches the fallback off, so a reply
+never comes from a different model than the one asked for.
 
 The key names start with `PERSONAL_` so that this repository never picks up a
 key exported in the shell under a standard name for other work. Locally, put
@@ -113,10 +119,10 @@ The eval runs on that pull request. Add a case whenever a title or description
 turns out wrong in a way the existing cases would not have caught.
 
 Running the eval locally makes one real model call per case, with whatever
-`PERSONAL_ANTHROPIC_API_KEY` is in the environment or `.env`:
+`PERSONAL_ANTHROPIC_API_KEY` is in `.env`:
 
 ```sh
-node scripts/ai-eval.mjs
+node --env-file=.env scripts/ai-eval.mjs
 ```
 
 These checks say whether a reply has the properties a good one has. They do

@@ -147,7 +147,7 @@ fi
 # SENSITIVE_REGEX comes from secret-redaction.sh (sourced above).
 if git diff --cached | sed -n '1,5000p' | grep -Eqi "$SENSITIVE_REGEX"; then
   printf "⚠️ Potential secrets detected in the staged diff.\n"
-  printf "This script will send code to the OpenAI API.\n"
+  printf "This script will send code to the Anthropic API, or to OpenRouter if that fails.\n"
   read -r -p "Proceed anyway? (y/N) " _ans
   if [[ ! "${_ans:-}" =~ ^[Yy]$ ]]; then
     printf "Aborting.\n"

@@ -85,7 +85,7 @@ fi
 # Keep only the first line; bail if empty rather than creating a PR titled "null".
 title=$(printf '%s' "$title" | head -n 1)
 if [[ -z "$title" ]]; then
-  echo "❌ OpenAI API did not return a title."
+  echo "❌ The model did not return a title."
   exit 1
 fi
 

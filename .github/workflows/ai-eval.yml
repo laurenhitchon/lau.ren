@@ -63,6 +63,12 @@ jobs:
             echo "::notice::The base commit has no eval runner yet, so there is nothing to run."
             exit 0
           fi
+          # The runner comes from the base commit. One from before the move
+          # to the Anthropic API asks for a key this job no longer has.
+          if ! grep -q PERSONAL_ANTHROPIC_API_KEY scripts/ai-eval.mjs; then
+            echo "::notice::The base commit's eval runner predates the Anthropic API, so there is nothing to run. Update the branch, or run this workflow by hand on main."
+            exit 0
+          fi
           if [[ -z "$PERSONAL_ANTHROPIC_API_KEY" ]]; then
             echo "::warning::PERSONAL_ANTHROPIC_API_KEY is not set; the evals did not run."
             exit 0

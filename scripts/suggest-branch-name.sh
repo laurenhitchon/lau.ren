@@ -133,7 +133,7 @@ if [[ "$USE_OPENAI_API" == "true" ]]; then
   OPENAI_REQUIRED_CMDS=(jq curl)
   for cmd in "${OPENAI_REQUIRED_CMDS[@]}"; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
-      printf "❌ Missing dependency for OpenAI mode: %s\n" "$cmd" >&2
+      printf "❌ Missing dependency for AI mode: %s\n" "$cmd" >&2
       exit 1
     fi
   done
@@ -289,7 +289,7 @@ fi
 # SENSITIVE_REGEX comes from secret-redaction.sh (sourced above).
 if [[ "$USE_OPENAI_API" == "true" ]] && printf '%s\n' "$full_diff" | grep -Eqi "$SENSITIVE_REGEX"; then
   printf "⚠️ Potential secrets detected in the diff.\n"
-  printf "This script sends a diff preview to the OpenAI API.\n"
+  printf "This script sends a diff preview to the Anthropic API, or to OpenRouter if that fails.\n"
   proceed=""
   if ! read -r -p "Proceed anyway? (y/N) " proceed; then
     proceed=""
