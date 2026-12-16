@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -49,7 +50,7 @@ const template = (text) => {
   return file
 }
 
-const placeholders = (text) => [...text.matchAll(/\{\{([a-z_]+)\}\}/g)].map((match) => match[1])
+const placeholders = (text) => [...text.matchAll(/\{\{([^{}]*)\}\}/g)].map((match) => match[1])
 
 describe('ai_task_render', () => {
   it('fills every placeholder and drops trailing newlines', () => {
@@ -83,6 +84,12 @@ describe('ai_task_render', () => {
       () => call('ai_task_render', [template('{{title}} {{files}}'), 'title=x']),
       /no value for \{\{files\}\}/,
     )
+  })
+
+  it('fails on anything else in double braces, so a misspelt placeholder is never sent as text', () => {
+    for (const text of ['{{Title}}', '{{ title }}', '{{file2}}', '{{commit-messages}}', '{{}}']) {
+      assert.throws(() => call('ai_task_render', [template(text), 'title=x']), /no value for/, text)
+    }
   })
 
   it('fails on an argument that is not name=value', () => {
@@ -233,6 +240,9 @@ describe('ai_task_run', () => {
       { model: valid.model },
       // No provider key: a misspelt key must not quietly remove the pin.
       { model: valid.model, maxOutputTokens: 200, output: 'text' },
+      // A newline would shift the fields the script reads line by line.
+      { ...valid, provider: 'azure\n' },
+      { ...valid, model: 'openai/gpt-5-test\n' },
     ]
 
     for (const config of broken) {
@@ -258,6 +268,36 @@ describe('ai_task_run', () => {
   it('refuses a task that does not exist or is not a plain name', () => {
     assert.throws(() => run(task(valid), ['missing']), /has no task\.json/)
     assert.throws(() => run(task(valid), ['../demo']), /Invalid task name/)
+  })
+
+  it('sends nothing when a placeholder has no value', () => {
+    const payloadFile = newPayloadFile()
+
+    assert.throws(
+      () => run(task(valid), ['demo', 'types=x'], { payloadFile }),
+      /no value for \{\{title\}\}/,
+    )
+    assert.equal(existsSync(payloadFile), false)
+  })
+
+  it('refuses a task folder that is a symbolic link', () => {
+    const dir = task(valid)
+    symlinkSync(join(dir, 'demo'), join(dir, 'linked'))
+
+    assert.throws(() => run(dir, ['linked', 'types=x', 'title=y']), /is a symbolic link/)
+  })
+
+  it('runs each task in prompts/, so an invalid task.json there fails a test', () => {
+    for (const name of taskNames) {
+      const [{ inputs }] = loadEvals(join(promptsDir, name)).cases
+      const values = Object.entries({ types: 'feat, fix', ...inputs }).map(
+        ([key, value]) => `${key}=${value}`,
+      )
+      const { payload } = run(promptsDir, [name, ...values])
+
+      assert.match(payload.model, /^[^/\s]+\/\S+$/, name)
+      assert.ok(Number.isInteger(payload.max_output_tokens), name)
+    }
   })
 
   it('refuses a prompt file that is a symbolic link', () => {
@@ -305,7 +345,7 @@ describe('the tasks in prompts/', () => {
       const line = source.split('\n').find((text) => text.includes(`ai_task_run ${task} `))
       assert.ok(line, `${workflow} does not run ${task}`)
 
-      const passed = [...line.matchAll(/"([a-z_]+)=/g)].map((match) => match[1]).sort()
+      const passed = [...line.matchAll(/"([^"=$]+)=/g)].map((match) => match[1]).sort()
       const needed = [
         ...new Set(placeholders(read(task, 'system.md') + read(task, 'user.md'))),
       ].sort()

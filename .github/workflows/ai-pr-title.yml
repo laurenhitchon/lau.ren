@@ -54,6 +54,12 @@ jobs:
           commits="$(head -c 6000 "$RUNNER_TEMP/commits.txt")"
           files="$(head -n 100 "$RUNNER_TEMP/files.txt")"
 
+          # A pull request whose recorded base is older than the task files
+          # has no loader to source.
+          if [[ ! -f scripts/ai-task.sh ]]; then
+            echo "::notice::The base commit has no scripts/ai-task.sh; update the branch to enable this job."
+            exit 0
+          fi
           # The prompt, the pinned model and the output clean-up live in
           # prompts/pr-title and are evaluated by ai-eval.yml.
           # shellcheck source=/dev/null

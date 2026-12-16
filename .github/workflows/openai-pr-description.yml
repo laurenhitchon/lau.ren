@@ -46,6 +46,12 @@ jobs:
           fi
           # shellcheck source=/dev/null
           source scripts/secret-redaction.sh
+          # A pull request whose recorded base is older than the task files
+          # has no loader to source.
+          if [[ ! -f scripts/ai-task.sh ]]; then
+            echo "::notice::The base commit has no scripts/ai-task.sh; update the branch to enable this job."
+            exit 0
+          fi
           # The prompt and the pinned model live in prompts/pr-description and
           # are evaluated by ai-eval.yml.
           # shellcheck source=/dev/null

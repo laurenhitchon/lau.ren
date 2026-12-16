@@ -34,7 +34,8 @@ AI_TASKS_DIR="${AI_TASKS_DIR:-${AI_TASK_LIB_DIR}/../prompts}"
 # Prints the template with every {{name}} replaced by its value. Trailing
 # newlines are dropped. All placeholders are replaced in one pass, so a value
 # that itself contains {{name}} (a diff of a prompt file, say) is left as it
-# is. A placeholder with no value is an error, not an empty string.
+# is. A placeholder with no value is an error, not an empty string, and so is
+# anything else in double braces, such as {{ name }} or a misspelt name.
 ai_task_render() {
   local template_file="$1"
   shift
@@ -52,7 +53,7 @@ ai_task_render() {
   # ${arr[@]+...}: an empty array is "unbound" under `set -u` on bash < 4.4.
   jq -Rrs ${jq_args[@]+"${jq_args[@]}"} '
     sub("\n+$"; "")
-    | gsub("\\{\\{(?<name>[a-z_]+)\\}\\}";
+    | gsub("\\{\\{(?<name>[^{}]*)\\}\\}";
         $ARGS.named[.name] // error("no value for {{" + .name + "}}"))
   ' "$template_file"
 }
@@ -104,15 +105,17 @@ ai_task_run() {
     fi
   done
 
+  # \A and \z, not ^ and $: $ also matches before a final newline, and a
+  # value with a newline in it would shift the lines read below.
   # One line per field, in a fixed order. `provider: null` prints as "none",
   # which openai-config.sh reads as "let the gateway route".
   local settings
   settings="$(jq -er '
     if (has("provider") | not) then
       error("provider is required; use null to let the gateway route")
-    elif (.model | type) != "string" or (.model | test("^[^/[:space:]]+/[^[:space:]]+$") | not) then
+    elif (.model | type) != "string" or (.model | test("\\A[^/[:space:]]+/[^[:space:]]+\\z") | not) then
       error("model must be a provider/model string")
-    elif (.provider | type) != "null" and ((.provider | type) != "string" or (.provider | test("^[a-z0-9-]+$") | not)) then
+    elif (.provider | type) != "null" and ((.provider | type) != "string" or (.provider | test("\\A[a-z0-9-]+\\z") | not)) then
       error("provider must be null or a lowercase provider name")
     elif (.maxOutputTokens | type) != "number" or .maxOutputTokens < 1 or .maxOutputTokens != (.maxOutputTokens | floor) then
       error("maxOutputTokens must be a positive integer")

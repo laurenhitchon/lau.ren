@@ -25,8 +25,11 @@ const scriptsDir = dirname(fileURLToPath(import.meta.url))
 const taskLibrary = join(scriptsDir, 'ai-task.sh')
 const commitConfig = join(scriptsDir, 'conventional-commit-config.sh')
 
-/** One model call may take this long before the case counts as failed. */
-const CALL_TIMEOUT_MS = 120_000
+/**
+ * One model call may take this long before the case counts as failed. Ten
+ * cases at this limit still fit inside the eval job's 15 minutes.
+ */
+const CALL_TIMEOUT_MS = 60_000
 
 /**
  * Each check takes the output, the value the case gave for it and the eval
@@ -77,17 +80,17 @@ const shapes = {
 }
 
 /**
- * Grades one output against a case's `expect` block.
- *
- * @returns {string[]} one reason per failed check; empty when the case passes.
+ * Throws when an `expect` block names an unknown check, gives a value of the
+ * wrong shape or holds a pattern that is not a valid regular expression.
+ * loadEvals calls it, so a bad case stops the run before any model call.
  */
-export function grade(output, expect, context) {
+export function checkExpect(expect) {
   const names = Object.keys(expect)
   if (names.length === 0) {
     throw new Error('A case must expect at least one property.')
   }
 
-  return names.flatMap((name) => {
+  for (const name of names) {
     // Object.hasOwn: a check named "constructor" must not find Object's own.
     if (!Object.hasOwn(checks, name)) {
       throw new Error(`Unknown check "${name}". Known checks: ${Object.keys(checks).join(', ')}`)
@@ -96,6 +99,38 @@ export function grade(output, expect, context) {
     if (!fits(expect[name])) {
       throw new Error(`The value of "${name}" must be ${wanted}.`)
     }
+    if (name === 'mentions' || name === 'avoids') {
+      expect[name].forEach((pattern) => new RegExp(pattern, 'i'))
+    }
+  }
+}
+
+/**
+ * Reads a file of a task folder by its real path, so neither `..` nor a
+ * symbolic link can lead the read out of the folder. The eval workflow reads
+ * task folders from a pull request.
+ */
+function readInTask(taskDir, file, what) {
+  const root = realpathSync(taskDir)
+  const outside = new Error(`${taskDir}: ${what} reads a file outside the task folder.`)
+  // Checked as written first, so a path that leaves the folder is refused
+  // whether or not anything exists there.
+  const named = resolve(root, file)
+  if (!named.startsWith(root + sep)) throw outside
+  const path = realpathSync(named)
+  if (!path.startsWith(root + sep)) throw outside
+  return readFileSync(path, 'utf8')
+}
+
+/**
+ * Grades one output against a case's `expect` block.
+ *
+ * @returns {string[]} one reason per failed check; empty when the case passes.
+ */
+export function grade(output, expect, context) {
+  checkExpect(expect)
+
+  return Object.keys(expect).flatMap((name) => {
     const reason = checks[name](output, expect[name], context)
     return reason ? [reason] : []
   })
@@ -107,19 +142,7 @@ export function grade(output, expect, context) {
  * that would be unreadable as a JSON string.
  */
 export function loadEvals(taskDir) {
-  // Real paths, so a symbolic link cannot lead a read out of the task folder.
-  // The eval workflow reads task folders from a pull request.
-  const root = realpathSync(taskDir)
-  const read = (file, what) => {
-    const outside = new Error(`${taskDir}: ${what} reads a file outside the task folder.`)
-    // Checked as written first, so a path that leaves the folder is refused
-    // whether or not anything exists there.
-    const named = resolve(root, file)
-    if (!named.startsWith(root + sep)) throw outside
-    const path = realpathSync(named)
-    if (!path.startsWith(root + sep)) throw outside
-    return readFileSync(path, 'utf8')
-  }
+  const read = (file, what) => readInTask(taskDir, file, what)
 
   const { minPassRate, cases } = JSON.parse(read('evals.json', 'evals.json'))
 
@@ -135,6 +158,14 @@ export function loadEvals(taskDir) {
     cases: cases.map(({ name, inputs = {}, inputFiles = {}, expect }) => {
       if (typeof name !== 'string' || !name || typeof expect !== 'object' || expect === null) {
         throw new Error(`${taskDir}: every case needs a name and an expect block.`)
+      }
+      try {
+        checkExpect(expect)
+      } catch (error) {
+        throw new Error(`${taskDir}: case "${name}": ${error.message}`)
+      }
+      if (Object.values(inputs).some((value) => typeof value !== 'string')) {
+        throw new Error(`${taskDir}: case "${name}": every input must be a string.`)
       }
 
       const fromFiles = Object.entries(inputFiles).map(([input, file]) => [
@@ -217,7 +248,7 @@ function commitRule() {
 
 function runTask(promptsDir, task, context) {
   const taskDir = join(promptsDir, task)
-  const { model } = JSON.parse(readFileSync(join(taskDir, 'task.json'), 'utf8'))
+  const { model } = JSON.parse(readInTask(taskDir, 'task.json', 'task.json'))
   const { minPassRate, cases } = loadEvals(taskDir)
 
   const results = cases.map(({ name, inputs, expect }) => {
@@ -281,7 +312,9 @@ function main() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Real paths on both sides: import.meta.url is already one, and a script
+// started through a symbolic link would otherwise do nothing and exit 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     main()
   } catch (error) {

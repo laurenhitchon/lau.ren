@@ -144,6 +144,24 @@ describe('loadEvals', () => {
     assert.throws(() => loadEvals(dir), /outside the task folder/)
   })
 
+  it('refuses a bad case when it loads, before any model call is made', () => {
+    const bad = [
+      { ...one, expect: { mention: ['x'] } },
+      { ...one, expect: { mentions: ['('] } },
+      { ...one, expect: {} },
+      { ...one, expect: { types: 'feat' } },
+      { ...one, inputs: { files: { x: 1 } } },
+    ]
+
+    for (const item of bad) {
+      assert.throws(
+        () => loadEvals(taskDir({ minPassRate: 1, cases: [item] })),
+        /case "a"/,
+        JSON.stringify(item),
+      )
+    }
+  })
+
   it('refuses a missing pass rate, an empty case list and a case with no expect block', () => {
     assert.throws(() => loadEvals(taskDir({ cases: [one] })), /minPassRate/)
     assert.throws(() => loadEvals(taskDir({ minPassRate: 2, cases: [one] })), /minPassRate/)
