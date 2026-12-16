@@ -1,0 +1,74 @@
+# Runs the eval cases in prompts/*/evals.json against the model each task is
+# pinned to, and writes the score to the job summary. It runs when a prompt, a
+# pinned model or the request scripts change, so the change is measured before
+# it merges.
+#
+# Not a required check: model output varies between runs, so a red result is
+# information for the reviewer, not a gate.
+name: AI evals
+
+on:
+  pull_request:
+    paths:
+      - prompts/**
+      - scripts/ai-task.sh
+      - scripts/ai-eval.mjs
+      - scripts/openai-config.sh
+      - scripts/openai-request.sh
+      - scripts/conventional-commit-config.sh
+      - commit-types.mjs
+      - .github/workflows/ai-eval.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ai-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    # Bots and fork PRs get no secrets.
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.user.type != 'Bot'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Scripts come from the base commit, because this job holds secrets.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      # The prompts and cases under test come from the pull request. They are
+      # data: the runner reads them and never executes them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+          sparse-checkout: prompts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Run the evals
+        env:
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f scripts/ai-eval.mjs ]]; then
+            echo "::notice::The base commit has no eval runner yet, so there is nothing to run."
+            exit 0
+          fi
+          if [[ -z "$AI_GATEWAY_API_KEY" ]]; then
+            echo "::warning::AI_GATEWAY_API_KEY is not set; the evals did not run."
+            exit 0
+          fi
+          if [[ -d head/prompts ]]; then
+            export AI_TASKS_DIR="$GITHUB_WORKSPACE/head/prompts"
+          fi
+          node scripts/ai-eval.mjs
