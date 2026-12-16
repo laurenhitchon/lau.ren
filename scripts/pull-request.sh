@@ -10,7 +10,7 @@ for cmd in "${REQUIRED_CMDS[@]}"; do
   fi
 done
 
-# Load .env (repo root) before any env check, so AI_MODEL / AI_PROVIDER — and
+# Load .env (repo root) before any env check, so AI_MODEL — and
 # the key itself — can live there instead of the shell profile.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./load-dotenv.sh
@@ -18,8 +18,8 @@ source "${SCRIPT_DIR}/load-dotenv.sh"
 load_dotenv "$(git rev-parse --show-toplevel 2>/dev/null || echo .)/.env"
 
 # Ensure API key is set
-if [ -z "${AI_GATEWAY_API_KEY:-}" ]; then
-  echo "❌ Please set your AI_GATEWAY_API_KEY environment variable (Vercel AI Gateway key)."
+if [ -z "${PERSONAL_ANTHROPIC_API_KEY:-}" ]; then
+  echo "❌ Please set PERSONAL_ANTHROPIC_API_KEY (your personal Anthropic API key), for example in this repo's .env."
   exit 1
 fi
 
@@ -32,23 +32,19 @@ fi
 CONVENTIONAL_COMMIT_REGEX="$("$CONVENTIONAL_CONFIG_SCRIPT" regex)"
 CONVENTIONAL_COMMIT_TYPES_CSV="$("$CONVENTIONAL_CONFIG_SCRIPT" csv)"
 
-# Shared OpenAI request helper (model defaults + openai_responses_text()).
-# Override the model via the OPENAI_MODEL env var.
-OPENAI_REQUEST_SCRIPT="${SCRIPT_DIR}/openai-request.sh"
-if [[ ! -f "$OPENAI_REQUEST_SCRIPT" ]]; then
-  echo "❌ OpenAI request helper not found: ${OPENAI_REQUEST_SCRIPT}"
+# Shared model request helper (model defaults + ai_text()).
+# Override the model via the AI_MODEL env var.
+AI_REQUEST_SCRIPT="${SCRIPT_DIR}/ai-request.sh"
+if [[ ! -f "$AI_REQUEST_SCRIPT" ]]; then
+  echo "❌ Model request helper not found: ${AI_REQUEST_SCRIPT}"
   exit 1
 fi
-# shellcheck source=./openai-request.sh
-source "$OPENAI_REQUEST_SCRIPT"
+# shellcheck source=./ai-request.sh
+source "$AI_REQUEST_SCRIPT"
 
-# A PR title is short, but reasoning models spend output tokens on hidden
-# reasoning before emitting it, so they need a far larger budget.
-if [[ "$OPENAI_MODEL_FAMILY" == "reasoning" ]]; then
-  OPENAI_MAX_OUTPUT_TOKENS="${OPENAI_MAX_OUTPUT_TOKENS:-2000}"
-else
-  OPENAI_MAX_OUTPUT_TOKENS="${OPENAI_MAX_OUTPUT_TOKENS:-80}"
-fi
+# A PR title is short, but the model's thinking counts towards the output
+# limit, so the limit has to leave room for it.
+OPENAI_MAX_OUTPUT_TOKENS="${OPENAI_MAX_OUTPUT_TOKENS:-2000}"
 
 # Get current branch and base branch.
 # Read the locally-tracked origin HEAD instead of `git remote show origin`:
@@ -75,7 +71,7 @@ ${commits}
 Write a concise PR title that summarizes the changes and follows the Conventional Commits format. Allowed types: ${CONVENTIONAL_COMMIT_TYPES_CSV}. Include a scope in parentheses if applicable. Return only the title and nothing else."
 
 set +e
-title=$(openai_responses_text \
+title=$(ai_text \
   "You are an assistant that writes pull request titles in the Conventional Commits format (https://www.conventionalcommits.org/en/v1.0.0/)." \
   "$user_prompt" \
   "$OPENAI_MAX_OUTPUT_TOKENS")

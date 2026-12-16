@@ -106,26 +106,53 @@ describe('ai_first_line', () => {
 })
 
 describe('ai_task_run', () => {
-  // A stand-in for curl: saves the request body and answers like the gateway.
+  // A stand-in for curl. It appends each request (address, headers, body) to
+  // a log, one JSON line per call, and answers like the service addressed.
   const bin = join(scratch, 'bin')
   mkdirSync(bin)
   writeFileSync(
     join(bin, 'curl'),
     [
       '#!/usr/bin/env bash',
-      'printf "call\\n" >> "$STUB_PAYLOAD_FILE.calls"',
+      'url=""; headers=""',
       'while [[ $# -gt 0 ]]; do',
-      '  if [[ "$1" == "-d" ]]; then printf "%s" "$2" > "$STUB_PAYLOAD_FILE"; fi',
+      '  case "$1" in',
+      '    -H) headers+="$2"$\'\\n\'; shift ;;',
+      '    --max-time|-w|--data-binary) shift ;;',
+      '    http*) url="$1" ;;',
+      '  esac',
       '  shift',
       'done',
-      'printf \'%s\\n__HTTP_STATUS__:%s\' "$STUB_BODY" "${STUB_STATUS:-200}"',
+      'body="$(cat)"',
+      'jq -cn --arg url "$url" --arg headers "$headers" --arg body "$body" \\',
+      '  \'{url: $url, headers: $headers, body: $body}\' >> "$STUB_LOG"',
+      'if [[ "$url" == *openrouter* ]]; then',
+      '  printf \'%s\\n__HTTP_STATUS__:%s\' "$STUB_FALLBACK_BODY" "${STUB_FALLBACK_STATUS:-200}"',
+      'else',
+      '  [[ -n "${STUB_EXIT:-}" ]] && { echo "curl: (28) timed out" >&2; exit "$STUB_EXIT"; }',
+      '  printf \'%s\\n__HTTP_STATUS__:%s\' "$STUB_BODY" "${STUB_STATUS:-200}"',
+      'fi',
       '',
     ].join('\n'),
   )
   chmodSync(join(bin, 'curl'), 0o755)
 
-  const reply = (text) =>
-    JSON.stringify({ output: [{ type: 'message', content: [{ type: 'output_text', text }] }] })
+  /** A reply in the shape the Anthropic Messages API returns. */
+  const reply = (text, extra = {}) =>
+    JSON.stringify({
+      content: [
+        { type: 'thinking', thinking: '' },
+        { type: 'text', text },
+      ],
+      stop_reason: 'end_turn',
+      ...extra,
+    })
+
+  /** A reply in the shape OpenRouter returns. */
+  const fallbackReply = (text) =>
+    JSON.stringify({ choices: [{ message: { content: text }, finish_reason: 'stop' }] })
+
+  const error = (type, message) => JSON.stringify({ type: 'error', error: { type, message } })
 
   const task = (config, { system = 'System for {{types}}', user = 'Title: {{title}}' } = {}) => {
     const dir = mkdtempSync(join(scratch, 'tasks-'))
@@ -136,59 +163,96 @@ describe('ai_task_run', () => {
     return dir
   }
 
-  const newPayloadFile = () => join(mkdtempSync(join(scratch, 'payload-')), 'payload.json')
+  const newLog = () => join(mkdtempSync(join(scratch, 'log-')), 'requests.jsonl')
 
-  const run = (tasksDir, args, { text = 'ok', env = {}, payloadFile = newPayloadFile() } = {}) => {
+  /** Every request the stub saw, oldest first, with its body parsed. */
+  const requests = (log) =>
+    existsSync(log)
+      ? readFileSync(log, 'utf8')
+          .split('\n')
+          .filter(Boolean)
+          .map((line) => JSON.parse(line))
+          .map((request) => ({ ...request, payload: JSON.parse(request.body) }))
+      : []
+
+  // Made up for each run; the stub never checks them.
+  const primaryKey = randomUUID()
+  const fallbackKey = randomUUID()
+
+  const run = (tasksDir, args, { text = 'ok', env = {}, log = newLog() } = {}) => {
     const output = call('ai_task_run', args, {
       env: {
         PATH: `${bin}:${process.env.PATH}`,
         AI_TASKS_DIR: tasksDir,
-        // Made up for each run; the stub never checks it.
-        AI_GATEWAY_API_KEY: randomUUID(),
-        STUB_PAYLOAD_FILE: payloadFile,
+        PERSONAL_ANTHROPIC_API_KEY: primaryKey,
+        // Off unless a case turns it on.
+        PERSONAL_OPENROUTER_API_KEY: '',
+        STUB_LOG: log,
         STUB_BODY: reply(text),
         ...env,
       },
     })
-    const sent = readFileSync(payloadFile, 'utf8')
-    return { output, sent, payload: JSON.parse(sent) }
+    const sent = requests(log)
+    return { output, sent, payload: sent[0].payload }
   }
 
-  const calls = (payloadFile) => readFileSync(`${payloadFile}.calls`, 'utf8').split('\n').length - 1
+  /** Runs a task that is expected to fail and returns what the stub saw. */
+  const failing = (config, env, pattern) => {
+    const log = newLog()
+    assert.throws(() => run(task(config), ['demo', 'types=x', 'title=y'], { log, env }), pattern)
+    return requests(log)
+  }
 
   const valid = {
-    model: 'openai/gpt-5-test',
-    provider: 'azure',
+    model: 'claude-test-1',
+    fallbackModel: 'anthropic/claude-test-1',
+    effort: 'low',
     maxOutputTokens: 200,
     output: 'text',
   }
 
-  it('sends the pinned model, provider, output limit and rendered prompts', () => {
-    const { output, payload } = run(task(valid), ['demo', 'types=feat, fix', 'title=add a page'], {
-      text: 'the reply',
-    })
+  it('sends the pinned model, effort, output limit and rendered prompts to Anthropic', () => {
+    const { output, sent, payload } = run(
+      task(valid),
+      ['demo', 'types=feat, fix', 'title=add a page'],
+      { text: 'the reply' },
+    )
 
     assert.equal(output, 'the reply')
-    assert.equal(payload.model, 'openai/gpt-5-test')
-    assert.deepEqual(payload.providerOptions, { gateway: { only: ['azure'] } })
-    assert.equal(payload.max_output_tokens, 200)
-    assert.equal(payload.input[0].content[0].text, 'System for feat, fix')
-    assert.equal(payload.input[1].content[0].text, 'Title: add a page')
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0].url, 'https://api.anthropic.com/v1/messages')
+    assert.match(sent[0].headers, new RegExp(`^x-api-key: ${primaryKey}$`, 'm'))
+    assert.match(sent[0].headers, /^anthropic-version: \d{4}-\d{2}-\d{2}$/m)
+    assert.deepEqual(payload, {
+      model: 'claude-test-1',
+      max_tokens: 200,
+      system: 'System for feat, fix',
+      messages: [{ role: 'user', content: 'Title: add a page' }],
+      output_config: { effort: 'low' },
+    })
   })
 
-  it('ignores AI_MODEL and AI_PROVIDER from the environment', () => {
+  it('ignores AI_MODEL, AI_FALLBACK_MODEL and AI_EFFORT from the environment', () => {
     const { payload } = run(task(valid), ['demo', 'types=x', 'title=y'], {
-      env: { AI_MODEL: 'other/model', AI_PROVIDER: 'elsewhere' },
+      env: { AI_MODEL: 'other-model', AI_FALLBACK_MODEL: 'other/model', AI_EFFORT: 'high' },
     })
 
-    assert.equal(payload.model, 'openai/gpt-5-test')
-    assert.deepEqual(payload.providerOptions, { gateway: { only: ['azure'] } })
+    assert.equal(payload.model, 'claude-test-1')
+    assert.equal(payload.output_config.effort, 'low')
   })
 
-  it('lets the gateway route when the provider is null', () => {
-    const { payload } = run(task({ ...valid, provider: null }), ['demo', 'types=x', 'title=y'])
+  it('never reads a key exported under a standard name', () => {
+    const sent = failing(
+      valid,
+      {
+        PERSONAL_ANTHROPIC_API_KEY: '',
+        ANTHROPIC_API_KEY: randomUUID(),
+        OPENROUTER_API_KEY: randomUUID(),
+      },
+      /PERSONAL_ANTHROPIC_API_KEY is not set/,
+    )
 
-    assert.equal(payload.providerOptions, undefined)
+    assert.equal(sent.length, 0)
   })
 
   it('reduces the reply to its first line when the task asks for it', () => {
@@ -203,46 +267,166 @@ describe('ai_task_run', () => {
     assert.equal(output, 'feat: add a page\n')
   })
 
-  it('fails when the gateway returns an error', () => {
-    const body = JSON.stringify({ error: { type: 'server_error', message: 'boom' } })
-
-    assert.throws(
-      () => run(task(valid), ['demo', 'types=x', 'title=y'], { env: { STUB_BODY: body } }),
-      /API error \(server_error\): boom/,
+  it('fails when Anthropic returns an error and no fallback key is set', () => {
+    const sent = failing(
+      valid,
+      { STUB_STATUS: '529', STUB_BODY: error('overloaded_error', 'boom') },
+      /Anthropic error \(HTTP 529, overloaded_error\): boom/,
     )
+
+    assert.equal(sent.length, 1)
   })
 
-  it('does not fall back to Azure, which would answer with a model the task is not pinned to', () => {
-    const payloadFile = newPayloadFile()
+  it('falls back to OpenRouter with the pinned fallback model when Anthropic fails', () => {
+    const failures = [
+      { STUB_STATUS: '402', STUB_BODY: error('billing_error', 'no credit') },
+      { STUB_STATUS: '429', STUB_BODY: error('rate_limit_error', 'slow down') },
+      { STUB_STATUS: '529', STUB_BODY: error('overloaded_error', 'busy') },
+      { STUB_STATUS: '400', STUB_BODY: error('invalid_request_error', 'credit balance too low') },
+      { STUB_STATUS: '502', STUB_BODY: '<html>bad gateway</html>' },
+      { STUB_EXIT: '28' },
+    ]
 
-    assert.throws(
-      () =>
-        run(task(valid), ['demo', 'types=x', 'title=y'], {
-          payloadFile,
-          env: {
-            STUB_STATUS: '402',
-            AZURE_OPENAI_API_KEY: randomUUID(),
-            AZURE_OPENAI_ENDPOINT: 'https://azure.invalid',
-          },
+    for (const failure of failures) {
+      const { output, sent } = run(task(valid), ['demo', 'types=feat', 'title=add a page'], {
+        env: {
+          ...failure,
+          PERSONAL_OPENROUTER_API_KEY: fallbackKey,
+          STUB_FALLBACK_BODY: fallbackReply('from the fallback'),
+        },
+      })
+      const label = JSON.stringify(failure)
+
+      assert.equal(output, 'from the fallback', label)
+      assert.equal(sent.length, 2, label)
+      assert.equal(sent[1].url, 'https://openrouter.ai/api/v1/chat/completions', label)
+      assert.match(sent[1].headers, new RegExp(`^Authorization: Bearer ${fallbackKey}$`, 'm'))
+      assert.doesNotMatch(sent[1].headers, new RegExp(primaryKey), label)
+      assert.deepEqual(
+        sent[1].payload,
+        {
+          model: 'anthropic/claude-test-1',
+          max_completion_tokens: 200,
+          reasoning: { effort: 'low' },
+          messages: [
+            { role: 'system', content: 'System for feat' },
+            { role: 'user', content: 'Title: add a page' },
+          ],
+        },
+        label,
+      )
+    }
+  })
+
+  it('does not fall back when Anthropic rejects the key, so a setup mistake stays visible', () => {
+    for (const status of ['401', '403']) {
+      const sent = failing(
+        valid,
+        {
+          STUB_STATUS: status,
+          STUB_BODY: error('authentication_error', 'invalid x-api-key'),
+          PERSONAL_OPENROUTER_API_KEY: fallbackKey,
+          STUB_FALLBACK_BODY: fallbackReply('should not be used'),
+        },
+        /authentication_error/,
+      )
+
+      assert.equal(sent.length, 1, status)
+    }
+  })
+
+  it('does not fall back when the model declines or returns no text', () => {
+    const replies = [
+      [reply('', { stop_reason: 'refusal', stop_details: { category: 'cyber' } }), /declined/],
+      [reply('partial', { stop_reason: 'refusal' }), /declined/],
+      [
+        JSON.stringify({
+          content: [{ type: 'thinking', thinking: '' }],
+          stop_reason: 'max_tokens',
         }),
-      /out of credits/,
+        /no text \(stop reason: max_tokens\)/,
+      ],
+    ]
+
+    for (const [body, pattern] of replies) {
+      const sent = failing(
+        valid,
+        {
+          STUB_BODY: body,
+          PERSONAL_OPENROUTER_API_KEY: fallbackKey,
+          STUB_FALLBACK_BODY: fallbackReply('should not be used'),
+        },
+        pattern,
+      )
+
+      assert.equal(sent.length, 1, body)
+    }
+  })
+
+  it('does not fall back when the task pins no fallback model', () => {
+    const sent = failing(
+      { ...valid, fallbackModel: null },
+      {
+        STUB_STATUS: '529',
+        STUB_BODY: error('overloaded_error', 'busy'),
+        PERSONAL_OPENROUTER_API_KEY: fallbackKey,
+        STUB_FALLBACK_BODY: fallbackReply('should not be used'),
+      },
+      /overloaded_error/,
     )
-    assert.equal(calls(payloadFile), 1)
+
+    assert.equal(sent.length, 1)
+  })
+
+  it('fails when the fallback fails too', () => {
+    const fallbackFailures = [
+      {
+        STUB_FALLBACK_STATUS: '402',
+        STUB_FALLBACK_BODY: JSON.stringify({
+          error: { code: 402, message: 'Insufficient credits' },
+        }),
+        pattern: /OpenRouter error \(HTTP 402, 402\): Insufficient credits/,
+      },
+      {
+        STUB_FALLBACK_BODY: JSON.stringify({ choices: [{ message: { content: null } }] }),
+        pattern: /OpenRouter returned no text/,
+      },
+    ]
+
+    for (const { pattern, ...env } of fallbackFailures) {
+      const sent = failing(
+        valid,
+        {
+          STUB_STATUS: '529',
+          STUB_BODY: error('overloaded_error', 'busy'),
+          PERSONAL_OPENROUTER_API_KEY: fallbackKey,
+          ...env,
+        },
+        pattern,
+      )
+
+      assert.equal(sent.length, 2)
+    }
   })
 
   it('refuses an invalid task.json', () => {
     const broken = [
-      { ...valid, model: 'no-provider' },
-      { ...valid, provider: 'Not Valid' },
+      { ...valid, model: 'vendor/claude-test-1' },
+      { ...valid, model: 'Not Valid' },
+      { ...valid, fallbackModel: 'no-vendor' },
+      { ...valid, fallbackModel: '' },
+      { ...valid, effort: 'max' },
+      { ...valid, effort: undefined },
       { ...valid, maxOutputTokens: 0 },
       { ...valid, maxOutputTokens: 1.5 },
       { ...valid, output: 'json' },
       { model: valid.model },
-      // No provider key: a misspelt key must not quietly remove the pin.
-      { model: valid.model, maxOutputTokens: 200, output: 'text' },
+      // No fallbackModel key: a misspelt key must not quietly remove the pin.
+      { model: valid.model, effort: 'low', maxOutputTokens: 200, output: 'text' },
       // A newline would shift the fields the script reads line by line.
-      { ...valid, provider: 'azure\n' },
-      { ...valid, model: 'openai/gpt-5-test\n' },
+      { ...valid, fallbackModel: 'anthropic/claude-test-1\n' },
+      { ...valid, model: 'claude-test-1\n' },
+      { ...valid, effort: 'low\n' },
     ]
 
     for (const config of broken) {
@@ -258,11 +442,11 @@ describe('ai_task_run', () => {
     const dir = task(valid)
     writeFileSync(
       join(dir, 'demo/task.json'),
-      '{"model":"openai/gpt-5-test","provider":"azure","maxOutputTokens":200.0,"output":"text"}',
+      JSON.stringify(valid).replace('"maxOutputTokens":200', '"maxOutputTokens":200.0'),
     )
     const { sent } = run(dir, ['demo', 'types=x', 'title=y'])
 
-    assert.match(sent, /"max_output_tokens":\s*200[,}\s]/)
+    assert.match(sent[0].body, /"max_tokens":\s*200[,}\s]/)
   })
 
   it('refuses a task that does not exist or is not a plain name', () => {
@@ -271,13 +455,13 @@ describe('ai_task_run', () => {
   })
 
   it('sends nothing when a placeholder has no value', () => {
-    const payloadFile = newPayloadFile()
+    const log = newLog()
 
     assert.throws(
-      () => run(task(valid), ['demo', 'types=x'], { payloadFile }),
+      () => run(task(valid), ['demo', 'types=x'], { log }),
       /no value for \{\{title\}\}/,
     )
-    assert.equal(existsSync(payloadFile), false)
+    assert.equal(existsSync(log), false)
   })
 
   it('refuses a task folder that is a symbolic link', () => {
@@ -295,8 +479,8 @@ describe('ai_task_run', () => {
       )
       const { payload } = run(promptsDir, [name, ...values])
 
-      assert.match(payload.model, /^[^/\s]+\/\S+$/, name)
-      assert.ok(Number.isInteger(payload.max_output_tokens), name)
+      assert.match(payload.model, /^claude-[a-z0-9.-]+$/, name)
+      assert.ok(Number.isInteger(payload.max_tokens), name)
     }
   })
 

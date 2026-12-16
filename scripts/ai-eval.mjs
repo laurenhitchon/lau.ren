@@ -12,7 +12,7 @@
  *   node scripts/ai-eval.mjs
  *
  * Reads the tasks from AI_TASKS_DIR, or prompts/ when it is not set. Exits 1
- * when a task scores below its minPassRate. Needs AI_GATEWAY_API_KEY.
+ * when a task scores below its minPassRate. Needs PERSONAL_ANTHROPIC_API_KEY.
  * The graders are exported so tests/ai-eval.test.mjs can check them without a
  * network call.
  */
@@ -276,8 +276,8 @@ function main() {
   // code always look at one copy of the prompts.
   const promptsDir = resolve(process.env.AI_TASKS_DIR || join(scriptsDir, '..', 'prompts'))
 
-  if (!process.env.AI_GATEWAY_API_KEY) {
-    throw new Error('AI_GATEWAY_API_KEY is not set.')
+  if (!process.env.PERSONAL_ANTHROPIC_API_KEY) {
+    throw new Error('PERSONAL_ANTHROPIC_API_KEY is not set.')
   }
 
   const tasks = readdirSync(promptsDir, { withFileTypes: true })
