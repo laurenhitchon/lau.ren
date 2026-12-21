@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Loads simple KEY=value pairs from a .env file (repo root by default) into the
-# environment, so per-repo settings like AI_MODEL / AI_PROVIDER don't have to be
+# environment, so per-repo settings like AI_MODEL, and the personal API keys, don't have to be
 # exported in every shell.
 #
 # The file is PARSED, never sourced: `source .env` would execute whatever shell
@@ -18,7 +18,7 @@
 # behaviour), so a one-off `AI_MODEL=… ./scripts/git-commit.sh` still overrides.
 #
 # .env is gitignored fleet-wide — it is a local override, not a shared default.
-# Fleet defaults live in openai-config.sh.
+# Defaults live in ai-request.sh.
 
 load_dotenv() {
   local file="${1:-.env}"
@@ -43,8 +43,8 @@ load_dotenv() {
       value="${value:1:${#value}-2}"
     else
       # Unquoted: a whitespace-preceded `#` starts an inline comment. Without
-      # this, `AI_PROVIDER=azure # pin` would send the whole string as a
-      # provider name and fail the request.
+      # this, `AI_MODEL=claude-haiku-5-5 # pin` would send the whole string as
+      # a model name and fail the request.
       if [[ "$value" =~ ^(.*[^[:space:]])?[[:space:]]+#.*$ ]]; then
         value="${BASH_REMATCH[1]}"
       fi

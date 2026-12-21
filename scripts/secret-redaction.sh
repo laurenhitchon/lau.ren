@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034  # SENSITIVE_REGEX is consumed by the sourcing scripts
-# Shared secret detection + redaction for diffs sent to the AI Gateway.
+# Shared secret detection + redaction for diffs sent to a model API.
 # Source this file to get a single, consistent implementation across every
-# script in this repo (same pattern as openai-config.sh). Keeping one copy
+# script in this repo (same pattern as ai-request.sh). Keeping one copy
 # means a fix here can't silently drift from a second hand-maintained copy.
 
 # Pattern used to *detect* (not redact) potentially sensitive content, so the
