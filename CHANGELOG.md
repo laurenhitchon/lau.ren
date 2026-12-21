@@ -1,3 +1,9 @@
+## [1.6.1](https://github.com/laurenhitchon/lau.ren/compare/v1.6.0...v1.6.1) (2026-12-21)
+
+### Bug Fixes
+
+* **deps:** update next.js to v16.5.3 ([#81](https://github.com/laurenhitchon/lau.ren/issues/81)) ([d78afed](https://github.com/laurenhitchon/lau.ren/commit/d78afedce0950fe25c37a2daea80300d145674f7))
+
 ## [1.6.0](https://github.com/laurenhitchon/lau.ren/compare/v1.5.0...v1.6.0) (2026-12-15)
 
 ### Features
