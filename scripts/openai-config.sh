@@ -15,6 +15,10 @@
 # Single source of truth for the default model. Change it here once and every
 # script that sources this file picks it up.
 #
+# The tasks under prompts/ do not use this default: each pins its own model in
+# its task.json, and scripts/ai-task.sh sets AI_MODEL from it before sourcing
+# this file.
+#
 # gpt-5.6-sol, not the older gpt-5.5: several openai/* models currently fail
 # through the gateway with an Azure "deployment does not exist" 404 (gpt-5.5 and
 # gpt-4o-mini both reproduce it), while gpt-5.6-sol resolves on every provider

@@ -13,3 +13,5 @@ build
 CHANGELOG.md
 AGENTS.md
 .claude
+# Prompt text is sent to a model as written, so formatting must not change it.
+prompts/**/*.md

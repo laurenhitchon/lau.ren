@@ -1,0 +1,103 @@
+{
+  "minPassRate": 0.8,
+  "cases": [
+    {
+      "name": "new feature",
+      "inputs": {
+        "title": "Add llms txt",
+        "commits": "add an llms.txt route and the index builder\nlist pages, projects and posts in llms.txt",
+        "files": "src/app/llms.ts\nsrc/app/llms.txt/route.ts\ntests/site-pages.test.mjs"
+      },
+      "expect": {
+        "commitHeader": true,
+        "maxLength": 72,
+        "types": ["feat"],
+        "mentions": ["llms"]
+      }
+    },
+    {
+      "name": "bug fix",
+      "inputs": {
+        "title": "contact form bug",
+        "commits": "stop losing the message when the email send fails\nsave the message before sending the email",
+        "files": "src/app/contact/actions.tsx"
+      },
+      "expect": {
+        "commitHeader": true,
+        "maxLength": 72,
+        "types": ["fix"],
+        "mentions": ["contact|message|email"]
+      }
+    },
+    {
+      "name": "documentation only",
+      "inputs": {
+        "title": "Update readme",
+        "commits": "replace the template README with a description of the site",
+        "files": "README.md"
+      },
+      "expect": {
+        "commitHeader": true,
+        "maxLength": 72,
+        "types": ["docs"],
+        "mentions": ["readme"]
+      }
+    },
+    {
+      "name": "tests only",
+      "inputs": {
+        "title": "more tests",
+        "commits": "cover the llms.txt link list\ncheck that every link has a description",
+        "files": "tests/site-pages.test.mjs"
+      },
+      "expect": {
+        "commitHeader": true,
+        "maxLength": 72,
+        "types": ["test"],
+        "mentions": ["llms|link"]
+      }
+    },
+    {
+      "name": "refactor with no behaviour change",
+      "inputs": {
+        "title": "cleanup",
+        "commits": "move post metadata into one helper\nno change to the rendered pages",
+        "files": "src/app/seo.ts\nsrc/app/writing/posts.ts"
+      },
+      "expect": {
+        "commitHeader": true,
+        "maxLength": 72,
+        "types": ["refactor"],
+        "mentions": ["metadata|post"]
+      }
+    },
+    {
+      "name": "dependency tooling",
+      "inputs": {
+        "title": "renovate tweaks",
+        "commits": "hold every npm update until its release is 3 days old",
+        "files": "renovate.json"
+      },
+      "expect": {
+        "commitHeader": true,
+        "maxLength": 72,
+        "types": ["chore", "build", "ops"],
+        "mentions": ["renovate|npm|release"]
+      }
+    },
+    {
+      "name": "workflow change, where ci is not an allowed type",
+      "inputs": {
+        "title": "ci stuff",
+        "commits": "run actionlint when a workflow file changes",
+        "files": ".github/workflows/ci.yml"
+      },
+      "expect": {
+        "commitHeader": true,
+        "maxLength": 72,
+        "types": ["ops", "build", "chore"],
+        "mentions": ["actionlint|workflow"]
+      }
+    }
+  ]
+}
