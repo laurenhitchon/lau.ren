@@ -56,8 +56,11 @@ jobs:
             echo "::warning::Could not fetch the diff (it may be too large); leaving the description empty."
             exit 0
           fi
-          diff="$(head -c 60000 "$diff_file")"
-          diff="$(redact_sensitive_diff "$diff")"
+          # Redacted before it is cut: cutting first can split a token so that
+          # no pattern matches what is left of it.
+          redacted_file="$RUNNER_TEMP/pr.redacted.diff"
+          redact_sensitive_diff "$(cat "$diff_file")" > "$redacted_file"
+          diff="$(head -c 60000 "$redacted_file")"
           title="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)"
           system="You write pull request descriptions in Markdown. Use two short sections, '## Why' and '## What changes', with plain sentences and a bulleted list. Describe only what the diff shows. Do not invent tests, issues or results."
           user="Title: $title
