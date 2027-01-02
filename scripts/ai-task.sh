@@ -17,7 +17,7 @@
 # reason a task never uses the Azure fallback in openai-request.sh, which would
 # answer with whatever deployment the environment names.
 #
-# Not pinned: the sampling temperature. Models that openai-config.sh classes as
+# Not pinned: the sampling temperature. Models that openai-config.sh classifies as
 # "legacy" are sent OPENAI_TEMPERATURE from the environment. Add a temperature
 # field to task.json before pinning a task to one of those.
 #
