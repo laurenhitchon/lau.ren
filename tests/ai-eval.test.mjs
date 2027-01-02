@@ -10,7 +10,14 @@ import { join } from 'node:path'
 import { after, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { failureReason, grade, loadEvals, passRate, report } from '../scripts/ai-eval.mjs'
+import {
+  asCommandSubstitution,
+  failureReason,
+  grade,
+  loadEvals,
+  passRate,
+  report,
+} from '../scripts/ai-eval.mjs'
 
 const promptsDir = fileURLToPath(new URL('../prompts', import.meta.url))
 const scratch = mkdtempSync(join(tmpdir(), 'ai-eval-test-'))
@@ -170,6 +177,19 @@ describe('loadEvals', () => {
       () => loadEvals(taskDir({ minPassRate: 1, cases: [{ name: 'a' }] })),
       /name and an expect block/,
     )
+  })
+})
+
+describe('asCommandSubstitution', () => {
+  it('drops trailing newlines only, as the workflow shell does', () => {
+    assert.equal(asCommandSubstitution('  feat: x  \n\n'), '  feat: x  ')
+    assert.equal(asCommandSubstitution('line one\n\nline two\n'), 'line one\n\nline two')
+    assert.equal(asCommandSubstitution(''), '')
+  })
+
+  it('leaves padding in, so it counts towards maxLength', () => {
+    const output = asCommandSubstitution(' feat: 1234\n')
+    assert.match(grade(output, { maxLength: 10 }, context)[0], /11 characters/)
   })
 })
 

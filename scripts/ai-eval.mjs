@@ -222,6 +222,15 @@ function bash(script, args, env = {}) {
   })
 }
 
+/**
+ * The text a workflow step gets from `value="$(ai_task_run ...)"`: shell
+ * command substitution drops trailing newlines and nothing else, so leading
+ * and trailing spaces reach `gh pr edit` and are graded here too.
+ */
+export function asCommandSubstitution(text) {
+  return text.replace(/\n+$/, '')
+}
+
 /** Says why a case produced no output, from the error execFileSync threw. */
 export function failureReason(error) {
   if (error.code === 'ETIMEDOUT') {
@@ -263,11 +272,13 @@ function runTask(promptsDir, task, context) {
     const values = Object.entries({ types: context.types, ...inputs })
     let output
     try {
-      output = bash(
-        'source "$1"; shift; ai_task_run "$@"',
-        [taskLibrary, task, ...values.map(([key, value]) => `${key}=${value}`)],
-        { AI_TASKS_DIR: promptsDir },
-      ).trim()
+      output = asCommandSubstitution(
+        bash(
+          'source "$1"; shift; ai_task_run "$@"',
+          [taskLibrary, task, ...values.map(([key, value]) => `${key}=${value}`)],
+          { AI_TASKS_DIR: promptsDir },
+        ),
+      )
     } catch (error) {
       return { name, output: '', failures: [failureReason(error)] }
     }
