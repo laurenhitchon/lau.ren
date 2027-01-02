@@ -24,7 +24,7 @@ EOF
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Load .env (repo root) before any env check, so AI_MODEL / AI_PROVIDER — and
+# Load .env (repo root) before any env check, so AI_MODEL — and
 # the key itself — can live there instead of the shell profile.
 # shellcheck source=./load-dotenv.sh
 source "${SCRIPT_DIR}/load-dotenv.sh"
@@ -98,22 +98,19 @@ fi
 source "$BRANCH_CONFIG_SCRIPT"
 
 USE_OPENAI_API="true"
-if [[ -z "${AI_GATEWAY_API_KEY:-}" ]]; then
-  printf "ℹ️ AI_GATEWAY_API_KEY is not set; skipping AI suggestion and using fallback.\n" >&2
+if [[ -z "${PERSONAL_ANTHROPIC_API_KEY:-}" ]]; then
+  printf "ℹ️ PERSONAL_ANTHROPIC_API_KEY is not set; skipping AI suggestion and using fallback.\n" >&2
   USE_OPENAI_API="false"
 fi
 
-# Shared OpenAI model default + family detection (single source of truth).
-OPENAI_REQUEST_SCRIPT="${SCRIPT_DIR}/openai-request.sh"
-if [[ ! -f "$OPENAI_REQUEST_SCRIPT" ]]; then
-  printf "❌ OpenAI request helper not found: %s\n" "$OPENAI_REQUEST_SCRIPT" >&2
+# Shared model request helper (single source of truth for the model default).
+AI_REQUEST_SCRIPT="${SCRIPT_DIR}/ai-request.sh"
+if [[ ! -f "$AI_REQUEST_SCRIPT" ]]; then
+  printf "❌ Model request helper not found: %s\n" "$AI_REQUEST_SCRIPT" >&2
   exit 1
 fi
-# Branch names should be near-deterministic, so use a lower temperature than the
-# repo default before sourcing the helper (it honours OPENAI_TEMPERATURE).
-export OPENAI_TEMPERATURE="${OPENAI_TEMPERATURE:-0.2}"
-# shellcheck source=./openai-request.sh
-source "$OPENAI_REQUEST_SCRIPT"
+# shellcheck source=./ai-request.sh
+source "$AI_REQUEST_SCRIPT"
 
 # Shared secret detection + redaction (single source of truth).
 SECRET_REDACTION_SCRIPT="${SCRIPT_DIR}/secret-redaction.sh"
@@ -124,13 +121,9 @@ fi
 # shellcheck source=./secret-redaction.sh
 source "$SECRET_REDACTION_SCRIPT"
 
-# Reasoning models spend output tokens on hidden reasoning, so they need a far
-# larger budget than the gpt-4 family to actually emit a branch name.
-if [[ "$OPENAI_MODEL_FAMILY" == "reasoning" ]]; then
-  OPENAI_MAX_OUTPUT_TOKENS="${OPENAI_MAX_OUTPUT_TOKENS:-2000}"
-else
-  OPENAI_MAX_OUTPUT_TOKENS="${OPENAI_MAX_OUTPUT_TOKENS:-140}"
-fi
+# The model's thinking counts towards the output limit, so the limit has to
+# leave room for it as well as the branch name.
+OPENAI_MAX_OUTPUT_TOKENS="${OPENAI_MAX_OUTPUT_TOKENS:-2000}"
 if [[ "$USE_OPENAI_API" == "true" ]] && ! [[ "$OPENAI_MAX_OUTPUT_TOKENS" =~ ^[1-9][0-9]*$ ]]; then
   printf "❌ OPENAI_MAX_OUTPUT_TOKENS must be a positive integer.\n" >&2
   exit 1
@@ -140,7 +133,7 @@ if [[ "$USE_OPENAI_API" == "true" ]]; then
   OPENAI_REQUIRED_CMDS=(jq curl)
   for cmd in "${OPENAI_REQUIRED_CMDS[@]}"; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
-      printf "❌ Missing dependency for OpenAI mode: %s\n" "$cmd" >&2
+      printf "❌ Missing dependency for AI mode: %s\n" "$cmd" >&2
       exit 1
     fi
   done
@@ -296,7 +289,7 @@ fi
 # SENSITIVE_REGEX comes from secret-redaction.sh (sourced above).
 if [[ "$USE_OPENAI_API" == "true" ]] && printf '%s\n' "$full_diff" | grep -Eqi "$SENSITIVE_REGEX"; then
   printf "⚠️ Potential secrets detected in the diff.\n"
-  printf "This script sends a diff preview to the OpenAI API.\n"
+  printf "This script sends a diff preview to the Anthropic API, or to OpenRouter if that fails.\n"
   proceed=""
   if ! read -r -p "Proceed anyway? (y/N) " proceed; then
     proceed=""
@@ -811,7 +804,7 @@ if [[ "$USE_OPENAI_API" == "true" ]]; then
     # Single shared helper shapes the payload, makes the request, and runs all
     # the transport/non-JSON/.error guards; it returns 1 on any failure.
     set +e
-    model_output="$(openai_responses_text \
+    model_output="$(ai_text \
       "You are strict about output format and only output a valid branch name." \
       "$prompt_text" \
       "$OPENAI_MAX_OUTPUT_TOKENS")"

@@ -1,5 +1,5 @@
 # Replaces a pull request title that is not a Conventional Commit header with
-# one written by the AI Gateway, using the pr-title task in prompts/. Titles that
+# one written by a model, using the pr-title task in prompts/. Titles that
 # already match the rules in scripts/conventional-commit-config.sh are left
 # alone, so a hand-written title is never overwritten.
 name: AI PR Title Generator
@@ -32,7 +32,8 @@ jobs:
       - name: Generate a title if needed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          PERSONAL_ANTHROPIC_API_KEY: ${{ secrets.PERSONAL_ANTHROPIC_API_KEY }}
+          PERSONAL_OPENROUTER_API_KEY: ${{ secrets.PERSONAL_OPENROUTER_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
@@ -42,8 +43,8 @@ jobs:
             echo "Title already follows the commit rules: $PR_TITLE"
             exit 0
           fi
-          if [[ -z "$AI_GATEWAY_API_KEY" ]]; then
-            echo "::warning::AI_GATEWAY_API_KEY is not set; leaving the title unchanged."
+          if [[ -z "$PERSONAL_ANTHROPIC_API_KEY" ]]; then
+            echo "::warning::PERSONAL_ANTHROPIC_API_KEY is not set; leaving the title unchanged."
             exit 0
           fi
           types="$(scripts/conventional-commit-config.sh csv)"

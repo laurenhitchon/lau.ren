@@ -12,7 +12,7 @@ time.
 | `commitlint.yml`            | Pull requests                                 | Lints every commit in the PR against `commitlint.config.mjs`.                                                                                       |
 | `validate-branch-name.yml`  | Pull requests                                 | Checks the branch name against `scripts/branch-name-config.sh`, read from the base commit.                                                          |
 | `commit-types-sync.yml`     | PRs and pushes touching the commit-type files | Runs `scripts/check-commit-types-sync.sh`.                                                                                                          |
-| `ai-pr-title.yml`           | PR opened, reopened or edited                 | Rewrites a title that is not a Conventional Commit header, using the AI Gateway. A valid title is never changed.                                    |
+| `ai-pr-title.yml`           | PR opened, reopened or edited                 | Rewrites a title that is not a Conventional Commit header, using the Anthropic API. A valid title is never changed.                                 |
 | `openai-pr-description.yml` | PR opened                                     | Writes a description when the PR has none. The diff is redacted with `scripts/secret-redaction.sh` first.                                           |
 | `ai-eval.yml`               | PRs touching `prompts/`; manual runs          | Runs the eval cases in `prompts/` against each task's pinned model and writes the score to the job summary.                                         |
 | `release.yml`               | Push to `main`                                | Runs semantic-release with `release.config.mjs`. Opens a "Release failed on main" issue on failure and closes it after the next successful release. |
@@ -31,9 +31,11 @@ time.
   `CI_SKIP_BUILD=true` skips `npm run build` in `install / install`. Use it only
   if the build starts needing deploy-time environment variables. Install and
   signature verification still run.
-- **AI workflows.** These need the `AI_GATEWAY_API_KEY` secret. They skip
-  pull requests opened by bots or from forks. They load their scripts from the
-  base commit, because the job holds that secret.
+- **AI workflows.** These need the `PERSONAL_ANTHROPIC_API_KEY` secret, a key
+  for the Anthropic API. `PERSONAL_OPENROUTER_API_KEY` is optional and enables
+  the OpenRouter fallback. They skip pull requests opened by bots or from
+  forks. They load their scripts from the base commit, because the job holds
+  those secrets.
 - **Evals are not a required check.** Model output varies between runs, so a
   red `ai-eval.yml` result informs the review and does not block the merge. Its
   runner comes from the base commit and the prompts and cases from the pull
@@ -74,19 +76,36 @@ produces empty release notes with the current release-notes generator.
 
 Each model task the workflows run is a folder under `prompts/`:
 
-| File         | What it holds                                                                                   |
-| ------------ | ----------------------------------------------------------------------------------------------- |
-| `task.json`  | The model and provider the task is pinned to, its output token limit and how the reply is used. |
-| `system.md`  | The system prompt.                                                                              |
-| `user.md`    | The user prompt. `{{name}}` placeholders are filled by the workflow.                            |
-| `evals.json` | Cases: inputs for the task and the properties its output must have.                             |
+| File         | What it holds                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `task.json`  | The model, fallback model and effort the task is pinned to, its output token limit and how the reply is used. |
+| `system.md`  | The system prompt.                                                                                            |
+| `user.md`    | The user prompt. `{{name}}` placeholders are filled by the workflow.                                          |
+| `evals.json` | Cases: inputs for the task and the properties its output must have.                                           |
 
-`scripts/ai-task.sh` loads a task and sends the request. A task always uses
-the model in its own `task.json`; the `AI_MODEL` and `AI_PROVIDER` environment
-variables apply only to the local scripts that use the shared default in
-`scripts/openai-config.sh`. A task also never uses the Azure fallback: if the
-gateway is out of credits the task fails, so a reply always comes from the
-pinned model. A task folder may not contain symbolic links.
+`scripts/ai-task.sh` loads a task and `scripts/ai-request.sh` sends the
+request to the Anthropic API. A task always uses the model, fallback model and
+effort in its own `task.json`; the `AI_MODEL`, `AI_FALLBACK_MODEL` and
+`AI_EFFORT` environment variables apply only to the local scripts that use the
+shared defaults in `scripts/ai-request.sh`. A task folder may not contain
+symbolic links.
+
+If Anthropic cannot serve the request and `PERSONAL_OPENROUTER_API_KEY` is set,
+the request is sent once more through OpenRouter to the task's `fallbackModel`,
+which names the same model. That covers a timeout or network failure, a billing
+error (HTTP 402), a rate or spend limit (429) and a server error (5xx). Any
+other failure is final, so a setup mistake such as a rejected key or an unknown
+model stays visible. A reply the model declined to give, or one cut off by the
+output limit, is final too. Set `fallbackModel` to `null` to switch the
+fallback off for a task.
+
+The local scripts use the defaults in `scripts/ai-request.sh`. Setting
+`AI_MODEL` without `AI_FALLBACK_MODEL` switches the fallback off, so a reply
+never comes from a different model than the one asked for.
+
+The key names start with `PERSONAL_` so that this repository never picks up a
+key exported in the shell under a standard name for other work. Locally, put
+them in this repository's `.env`, which is ignored by git.
 
 `scripts/ai-eval.mjs` sends every case through the same function the workflows
 call and grades the reply. A case can require a valid commit header
@@ -100,10 +119,10 @@ The eval runs on that pull request. Add a case whenever a title or description
 turns out wrong in a way the existing cases would not have caught.
 
 Running the eval locally makes one real model call per case, with whatever
-`AI_GATEWAY_API_KEY` is in the environment:
+`PERSONAL_ANTHROPIC_API_KEY` is in `.env`:
 
 ```sh
-node scripts/ai-eval.mjs
+node --env-file=.env scripts/ai-eval.mjs
 ```
 
 These checks say whether a reply has the properties a good one has. They do

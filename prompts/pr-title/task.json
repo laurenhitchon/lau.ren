@@ -1,6 +1,7 @@
 {
-  "model": "openai/gpt-5.6-sol",
-  "provider": "azure",
-  "maxOutputTokens": 200,
+  "model": "claude-sonnet-5-5",
+  "fallbackModel": "anthropic/claude-sonnet-5.5",
+  "effort": "low",
+  "maxOutputTokens": 1024,
   "output": "first-line"
 }

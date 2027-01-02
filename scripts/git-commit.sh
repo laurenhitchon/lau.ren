@@ -12,7 +12,7 @@ done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Load .env (repo root) before any env check, so AI_MODEL / AI_PROVIDER — and
+# Load .env (repo root) before any env check, so AI_MODEL — and
 # the key itself — can live there instead of the shell profile.
 # shellcheck source=./load-dotenv.sh
 source "${SCRIPT_DIR}/load-dotenv.sh"
@@ -28,20 +28,20 @@ CONVENTIONAL_COMMIT_REGEX="$("$CONVENTIONAL_CONFIG_SCRIPT" regex)"
 CONVENTIONAL_COMMIT_TYPES_CSV="$("$CONVENTIONAL_CONFIG_SCRIPT" csv)"
 DEFAULT_CONVENTIONAL_COMMIT_TYPE="$("$CONVENTIONAL_CONFIG_SCRIPT" safe-default)"
 
-# AI Gateway credentials (Fix #2)
-if [[ -z "${AI_GATEWAY_API_KEY:-}" ]]; then
-  printf "❌ AI_GATEWAY_API_KEY is not set. Export it in your shell before running this script.\n"
+# Model API credentials (Fix #2)
+if [[ -z "${PERSONAL_ANTHROPIC_API_KEY:-}" ]]; then
+  printf "❌ PERSONAL_ANTHROPIC_API_KEY is not set. Put your personal Anthropic API key in this repo's .env before running this script.\n"
   exit 1
 fi
 
-# Shared OpenAI request helper (model defaults + openai_responses_text()).
-OPENAI_REQUEST_SCRIPT="${SCRIPT_DIR}/openai-request.sh"
-if [[ ! -f "$OPENAI_REQUEST_SCRIPT" ]]; then
-  printf "❌ OpenAI request helper not found: %s\n" "$OPENAI_REQUEST_SCRIPT"
+# Shared model request helper (model defaults + ai_text()).
+AI_REQUEST_SCRIPT="${SCRIPT_DIR}/ai-request.sh"
+if [[ ! -f "$AI_REQUEST_SCRIPT" ]]; then
+  printf "❌ Model request helper not found: %s\n" "$AI_REQUEST_SCRIPT"
   exit 1
 fi
-# shellcheck source=./openai-request.sh
-source "$OPENAI_REQUEST_SCRIPT"
+# shellcheck source=./ai-request.sh
+source "$AI_REQUEST_SCRIPT"
 
 # Shared secret detection + redaction (single source of truth).
 SECRET_REDACTION_SCRIPT="${SCRIPT_DIR}/secret-redaction.sh"
@@ -52,13 +52,9 @@ fi
 # shellcheck source=./secret-redaction.sh
 source "$SECRET_REDACTION_SCRIPT"
 
-# Reasoning models spend output tokens on hidden reasoning, so they need a
-# larger budget than the gpt-4 family to actually emit the commit message.
-if [[ "$OPENAI_MODEL_FAMILY" == "reasoning" ]]; then
-  OPENAI_MAX_OUTPUT_TOKENS="${OPENAI_MAX_OUTPUT_TOKENS:-2000}"
-else
-  OPENAI_MAX_OUTPUT_TOKENS="${OPENAI_MAX_OUTPUT_TOKENS:-250}"
-fi
+# The model's thinking counts towards the output limit, so the limit has to
+# leave room for it as well as the commit message.
+OPENAI_MAX_OUTPUT_TOKENS="${OPENAI_MAX_OUTPUT_TOKENS:-2000}"
 OPENAI_DIFF_MAX_LINES="${OPENAI_DIFF_MAX_LINES:-1500}"
 OPENAI_DIFF_MAX_BYTES="${OPENAI_DIFF_MAX_BYTES:-120000}"
 
@@ -151,7 +147,7 @@ fi
 # SENSITIVE_REGEX comes from secret-redaction.sh (sourced above).
 if git diff --cached | sed -n '1,5000p' | grep -Eqi "$SENSITIVE_REGEX"; then
   printf "⚠️ Potential secrets detected in the staged diff.\n"
-  printf "This script will send code to the OpenAI API.\n"
+  printf "This script will send code to the Anthropic API, or to OpenRouter if that fails.\n"
   read -r -p "Proceed anyway? (y/N) " _ans
   if [[ ! "${_ans:-}" =~ ^[Yy]$ ]]; then
     printf "Aborting.\n"
@@ -218,7 +214,7 @@ while [[ $attempt -le $max_attempts ]]; do
   # Single shared helper handles payload shaping, the request, and all the
   # transport/non-JSON/.error guards; it returns 1 on any failure.
   set +e
-  COMMIT_MSG="$(openai_responses_text \
+  COMMIT_MSG="$(ai_text \
     "You write high-quality Conventional Commit messages. Output only the commit message (subject + optional body)." \
     "$PROMPT" \
     "$OPENAI_MAX_OUTPUT_TOKENS")"
