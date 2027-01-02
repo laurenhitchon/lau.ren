@@ -1,5 +1,5 @@
 # Replaces a pull request title that is not a Conventional Commit header with
-# one written by the AI Gateway, using scripts/openai-request.sh. Titles that
+# one written by the AI Gateway, using the pr-title task in prompts/. Titles that
 # already match the rules in scripts/conventional-commit-config.sh are left
 # alone, so a hand-written title is never overwritten.
 name: AI PR Title Generator
@@ -54,22 +54,20 @@ jobs:
           commits="$(head -c 6000 "$RUNNER_TEMP/commits.txt")"
           files="$(head -n 100 "$RUNNER_TEMP/files.txt")"
 
+          # A pull request whose recorded base is older than the task files
+          # has no loader to source.
+          if [[ ! -f scripts/ai-task.sh ]]; then
+            echo "::notice::The base commit has no scripts/ai-task.sh; update the branch to enable this job."
+            exit 0
+          fi
+          # The prompt, the pinned model and the output clean-up live in
+          # prompts/pr-title and are evaluated by ai-eval.yml.
           # shellcheck source=/dev/null
-          source scripts/openai-request.sh
-          system="You write one Conventional Commit header for a pull request. Allowed types: $types. Format: type(optional-scope): summary. Use the imperative mood, lower case after the colon, no trailing full stop, at most 72 characters. Reply with the header only."
-          user="Current title: $PR_TITLE
-
-          Commit messages:
-          $commits
-
-          Changed files:
-          $files"
-          raw="$(openai_responses_text "$system" "$user" 200)" || {
-            echo "::warning::The AI request failed; leaving the title unchanged."
+          source scripts/ai-task.sh
+          candidate="$(ai_task_run pr-title "types=$types" "title=$PR_TITLE" "commits=$commits" "files=$files")" || {
+            echo "::warning::The AI task failed (see the log above); leaving the title unchanged."
             exit 0
           }
-          # First non-blank line, without backticks, double quotes or edge spaces.
-          candidate="$(printf '%s\n' "$raw" | tr -d '`"' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | awk 'NF && !done { print; done = 1 }')"
           if [[ ! "$candidate" =~ $regex ]]; then
             echo "::warning::Generated title does not follow the commit rules, so it was not applied: $candidate"
             exit 0

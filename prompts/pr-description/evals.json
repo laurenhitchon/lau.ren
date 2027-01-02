@@ -1,0 +1,38 @@
+{
+  "minPassRate": 0.8,
+  "cases": [
+    {
+      "name": "two new files",
+      "inputs": { "title": "feat: add an llms.txt index" },
+      "inputFiles": { "diff": "cases/add-llms-route.diff" },
+      "expect": {
+        "headings": ["## Why", "## What changes"],
+        "mentions": ["llms", "route"],
+        "avoids": ["#[0-9]+", "tests? (now )?pass"],
+        "maxLength": 2500
+      }
+    },
+    {
+      "name": "documentation only",
+      "inputs": { "title": "docs: replace the template README" },
+      "inputFiles": { "diff": "cases/readme-only.diff" },
+      "expect": {
+        "headings": ["## Why", "## What changes"],
+        "mentions": ["readme"],
+        "avoids": ["#[0-9]+", "tests? (now )?pass", "\\.tsx?\\b"],
+        "maxLength": 2500
+      }
+    },
+    {
+      "name": "behaviour change across two files",
+      "inputs": { "title": "fix: keep the contact message when the email fails" },
+      "inputFiles": { "diff": "cases/save-before-send.diff" },
+      "expect": {
+        "headings": ["## Why", "## What changes"],
+        "mentions": ["email|send", "sav|stor|insert", "status|saved-not-sent"],
+        "avoids": ["#[0-9]+", "tests? (now )?pass"],
+        "maxLength": 2500
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,9 @@
+-This is a Next.js project bootstrapped with create-next-app.
++# lau.ren
+ 
+-## Getting Started
++The source for lau.ren: case studies, a resume, writing and a contact form.
+ 
+-First, run the development server.
++## Run it locally
++
++Switch to the Node.js version in `.nvmrc`, install dependencies and start the
++development server.

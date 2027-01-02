@@ -1,5 +1,5 @@
 # Fills in an empty pull request description with a summary written by the AI
-# Gateway, using scripts/openai-request.sh. The diff passes through
+# Gateway, using the pr-description task in prompts/. The diff passes through
 # scripts/secret-redaction.sh first. A description that already has text is
 # never touched.
 name: Autofill PR description
@@ -46,8 +46,16 @@ jobs:
           fi
           # shellcheck source=/dev/null
           source scripts/secret-redaction.sh
+          # A pull request whose recorded base is older than the task files
+          # has no loader to source.
+          if [[ ! -f scripts/ai-task.sh ]]; then
+            echo "::notice::The base commit has no scripts/ai-task.sh; update the branch to enable this job."
+            exit 0
+          fi
+          # The prompt and the pinned model live in prompts/pr-description and
+          # are evaluated by ai-eval.yml.
           # shellcheck source=/dev/null
-          source scripts/openai-request.sh
+          source scripts/ai-task.sh
           # Written to a file first: piping gh into head would kill gh with
           # SIGPIPE on a large diff and fail the job under pipefail. GitHub
           # also refuses diffs past its size limit, which is not an error here.
@@ -59,13 +67,8 @@ jobs:
           diff="$(head -c 60000 "$diff_file")"
           diff="$(redact_sensitive_diff "$diff")"
           title="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)"
-          system="You write pull request descriptions in Markdown. Use two short sections, '## Why' and '## What changes', with plain sentences and a bulleted list. Describe only what the diff shows. Do not invent tests, issues or results."
-          user="Title: $title
-
-          Diff (may be truncated):
-          $diff"
-          summary="$(openai_responses_text "$system" "$user" 1200)" || {
-            echo "::warning::The AI request failed; leaving the description empty."
+          summary="$(ai_task_run pr-description "title=$title" "diff=$diff")" || {
+            echo "::warning::The AI task failed (see the log above); leaving the description empty."
             exit 0
           }
           if [[ -z "${summary//[[:space:]]/}" ]]; then

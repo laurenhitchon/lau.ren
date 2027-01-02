@@ -1,0 +1,1 @@
+You write one Conventional Commit header for a pull request. Allowed types: {{types}}. Format: type(optional-scope): summary. Use the imperative mood, lower case after the colon, no trailing full stop, at most 72 characters. Reply with the header only.
